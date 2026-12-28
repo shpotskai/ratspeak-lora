@@ -224,3 +224,109 @@ index 7570b8a..5a477a4 100644
  [[package]]
  name = "zbus"
  version = "4.4.0"
+diff --git a/src-tauri/src/lib.rs b/src-tauri/src/lib.rs
+index f61ba94..b0d0557 100644
+--- a/src-tauri/src/lib.rs
++++ b/src-tauri/src/lib.rs
+@@ -85,6 +85,10 @@ const TRAY_SHOW_ID: &str = "ratspeak_tray_show";
+     not(target_os = "macos")
+ ))]
+ const TRAY_QUIT_ID: &str = "ratspeak_tray_quit";
++/// ratspeak-lora: Ratspeak Core's window, from this tray (Core has none on Windows).
++const TRAY_NETWORK_ID: &str = "ratspeak_tray_network";
++/// ratspeak-lora: stops the network (Core's host) and quits.
++const TRAY_OFF_ID: &str = "ratspeak_tray_off";
+ #[cfg(all(
+     not(any(target_os = "android", target_os = "ios")),
+     not(target_os = "macos")
+@@ -1621,7 +1625,10 @@ fn install_desktop_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
+         true,
+         None::<&str>,
+     )?;
+-    let menu = Menu::with_items(app, &[&show, &quit])?;
++    let network = MenuItem::with_id(app, TRAY_NETWORK_ID, "Сеть и радио…", true, None::<&str>)?;
++    let off = MenuItem::with_id(app, TRAY_OFF_ID, "Выключить сеть и выйти", true, None::<&str>)?;
++    let separator = tauri::menu::PredefinedMenuItem::separator(app)?;
++    let menu = Menu::with_items(app, &[&show, &network, &separator, &quit, &off])?;
+ 
+     let mut tray = TrayIconBuilder::with_id(TRAY_ID)
+         .menu(&menu)
+@@ -1632,6 +1639,18 @@ fn install_desktop_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
+                 show_main_window(app);
+             } else if event.id() == TRAY_QUIT_ID {
+                 app.exit(0);
++            } else if event.id() == TRAY_NETWORK_ID {
++                std::thread::spawn(|| {
++                    if let Err(error) = network_app::launch_for_setup() {
++                        tracing::warn!(?error, "could not open Ratspeak Core");
++                    }
++                });
++            } else if event.id() == TRAY_OFF_ID {
++                let app = app.clone();
++                std::thread::spawn(move || {
++                    network_app::stop_network();
++                    app.exit(0);
++                });
+             }
+         })
+         .on_tray_icon_event(|tray, event| {
+diff --git a/src-tauri/src/network_app.rs b/src-tauri/src/network_app.rs
+index cc91550..9de8b98 100644
+--- a/src-tauri/src/network_app.rs
++++ b/src-tauri/src/network_app.rs
+@@ -304,6 +304,39 @@ pub(crate) fn launch_offline(data_root: &std::path::Path) -> Result<(), ShellErr
+     }
+ }
+ 
++/// ratspeak-lora: stops Core's host (`ratspeakctl stop`) and then Core itself,
++/// for the tray's "turn the network off and quit".
++pub(crate) fn stop_network() {
++    let Some(host) = host_binary() else { return };
++    let Some(dir) = host.parent() else { return };
++    let ctl = dir.join(format!("ratspeakctl{}", std::env::consts::EXE_SUFFIX));
++    if ctl.is_file() {
++        let mut command = Command::new(ctl);
++        #[cfg(windows)]
++        {
++            use std::os::windows::process::CommandExt;
++            command.creation_flags(CREATE_NO_WINDOW);
++        }
++        let _ = command
++            .arg("stop")
++            .stdin(Stdio::null())
++            .stdout(Stdio::null())
++            .stderr(Stdio::null())
++            .status();
++    }
++    #[cfg(windows)]
++    {
++        use std::os::windows::process::CommandExt;
++        let _ = Command::new("taskkill")
++            .creation_flags(CREATE_NO_WINDOW)
++            .args(["/F", "/IM", &format!("{BINARY}.exe")])
++            .stdin(Stdio::null())
++            .stdout(Stdio::null())
++            .stderr(Stdio::null())
++            .status();
++    }
++}
++
+ fn launch_error(error: std::io::Error) -> ShellError {
+     if error.kind() == std::io::ErrorKind::NotFound {
+         not_installed()
+diff --git a/src-tauri/windows/installer-hooks.nsh b/src-tauri/windows/installer-hooks.nsh
+index 814550f..6cb4a7f 100644
+--- a/src-tauri/windows/installer-hooks.nsh
++++ b/src-tauri/windows/installer-hooks.nsh
+@@ -97,4 +97,11 @@ FunctionEnd
+ !macro NSIS_HOOK_POSTUNINSTALL
+   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
+   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${PRODUCTNAME}"
++  ; ratspeak-lora: Ratspeak Core is part of this app; it goes with it. Identities stay.
++  ${If} $UpdateMode <> 1
++  ${AndIf} ${FileExists} "$LOCALAPPDATA\Ratspeak Core\uninstall.exe"
++    ExecWait '"$LOCALAPPDATA\Ratspeak Core\uninstall.exe" /S _?=$LOCALAPPDATA\Ratspeak Core'
++    Delete "$LOCALAPPDATA\Ratspeak Core\uninstall.exe"
++    RMDir "$LOCALAPPDATA\Ratspeak Core"
++  ${EndIf}
+ !macroend

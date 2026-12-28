@@ -2291,3 +2291,36 @@ index 0000000..eb13ae4
 +        .collect()
 +}
 +
+diff --git a/src-tauri/src/lib.rs b/src-tauri/src/lib.rs
+index 2ff7593..4efe6cb 100644
+--- a/src-tauri/src/lib.rs
++++ b/src-tauri/src/lib.rs
+@@ -853,7 +853,11 @@ pub fn run() {
+             #[cfg(not(any(target_os = "android", target_os = "ios")))]
+             {
+                 tray::install_routes(app.handle());
+-                ratspeak_shell::tray::install(app.handle(), PRODUCT_NAME, tray::install);
++                // ratspeak-lora: on Windows Ratspeak's tray icon stands for both
++                // apps, so Core shows none; closing its window leaves the network on.
++                if !cfg!(windows) {
++                    ratspeak_shell::tray::install(app.handle(), PRODUCT_NAME, tray::install);
++                }
+             }
+             Ok(())
+         })
+diff --git a/src-tauri/windows/installer-hooks.nsh b/src-tauri/windows/installer-hooks.nsh
+index 34f6707..6918cf6 100644
+--- a/src-tauri/windows/installer-hooks.nsh
++++ b/src-tauri/windows/installer-hooks.nsh
+@@ -81,6 +81,11 @@ Var RatspeakUser
+   ; Lets Ratspeak find this app wherever it was installed.
+   WriteRegStr SHCTX "Software\Microsoft\Windows\CurrentVersion\App Paths\${MAINBINARYNAME}.exe" "" "$INSTDIR\${MAINBINARYNAME}.exe"
+   WriteRegStr SHCTX "Software\Microsoft\Windows\CurrentVersion\App Paths\${MAINBINARYNAME}.exe" "Path" "$INSTDIR"
++  ; ratspeak-lora: one app for the user. Core runs behind Ratspeak, opened from
++  ; Ratspeak's tray; no shortcuts of its own, and Ratspeak's uninstaller removes it.
++  Delete "$SMPROGRAMS\${PRODUCTNAME}.lnk"
++  Delete "$DESKTOP\${PRODUCTNAME}.lnk"
++  WriteRegDWORD SHCTX "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCTNAME}" "SystemComponent" 1
+   ; A tray app: a silent first install makes no Desktop shortcut; an
+   ; interactive one offers it on its last page.
+   ${If} ${Silent}

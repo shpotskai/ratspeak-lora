@@ -19,7 +19,7 @@ ShowInstDetails show
 
 !define MUI_ICON "icon.ico"
 !define MUI_WELCOMEPAGE_TITLE "Ratspeak LoRa ${VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "Будут установлены Ratspeak Core LoRa (сеть и радио) и мессенджер Ratspeak LoRa.$\r$\n$\r$\nЕсли стоят официальные Ratspeak и Ratspeak Core, они будут обновлены до этой сборки. Личности и переписка сохраняются.$\r$\n$\r$\nЗакрой Ratspeak перед установкой.$\r$\n$\r$\n$_CLICK"
+!define MUI_WELCOMEPAGE_TEXT "Будет установлен Ratspeak LoRa: мессенджер вместе с сетью и радио (Ratspeak Core) — одно приложение, один значок в трее.$\r$\n$\r$\nЕсли стоят официальные Ratspeak и Ratspeak Core, они будут обновлены до этой сборки. Личности и переписка сохраняются.$\r$\n$\r$\nЗакрой Ratspeak перед установкой.$\r$\n$\r$\n$_CLICK"
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "Запустить Ratspeak"
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchRatspeak
