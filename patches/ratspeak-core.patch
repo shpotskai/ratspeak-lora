@@ -205,7 +205,7 @@ index 06fa913..f661e48 100644
  
  # Optional interface backends
 diff --git a/crates/ratspeak-runtime/src/image_attachment.rs b/crates/ratspeak-runtime/src/image_attachment.rs
-index 6314cf6..d3f7f85 100644
+index 6314cf6..669adff 100644
 --- a/crates/ratspeak-runtime/src/image_attachment.rs
 +++ b/crates/ratspeak-runtime/src/image_attachment.rs
 @@ -66,6 +66,181 @@ impl ProfileLimits for ImageSizeProfile {
@@ -521,7 +521,7 @@ index 6314cf6..d3f7f85 100644
          )
          .decode()
          .unwrap();
-@@ -880,4 +1068,33 @@ mod tests {
+@@ -880,4 +1068,20 @@ mod tests {
          std::fs::write(&path, bytes).unwrap();
          assert!(webp_has_animation(&path).unwrap());
      }
@@ -541,17 +541,145 @@ index 6314cf6..d3f7f85 100644
 +            .unwrap();
 +        assert!(webp.len() < jpeg.len(), "webp {} vs jpeg {}", webp.len(), jpeg.len());
 +    }
+ }
+diff --git a/crates/ratspeak-runtime/src/voice_memo.rs b/crates/ratspeak-runtime/src/voice_memo.rs
+index 663ce4b..1756f02 100644
+--- a/crates/ratspeak-runtime/src/voice_memo.rs
++++ b/crates/ratspeak-runtime/src/voice_memo.rs
+@@ -343,6 +343,68 @@ impl MemoPlaybackSource {
+ trait RecordingCodec {
+     fn format(&self) -> MemoFormat;
+     fn encode(&mut self, frame: &RawAudioFrame) -> VoiceMemoResult<Vec<u8>>;
++    /// ratspeak-lora: the recorder's pause shortener, if it has one.
++    fn silence_gate(&mut self) -> Option<&mut SilenceGate> {
++        None
++    }
++}
++
++/// ratspeak-lora: shortens the pauses of a voice message before they are
++/// encoded. Silence before the first word is dropped, and every pause keeps
++/// only its first `KEEP_FRAMES` frames (about 0.3 s), so speech sounds natural
++/// while the quiet seconds never go over the radio. Frames are skipped before
++/// the encoder sees them, so the codec's state stays continuous: no clicks.
++pub(crate) struct SilenceGate {
++    enabled: bool,
++    quiet_run: u32,
++}
++
++impl SilenceGate {
++    /// RMS below this (about -42 dBFS) is a pause, not quiet speech.
++    const QUIET_RMS: f32 = 0.008;
++    const KEEP_FRAMES: u32 = 5;
++
++    pub(crate) fn new() -> Self {
++        // Starts "in a pause", so leading silence is dropped.
++        Self { enabled: true, quiet_run: Self::KEEP_FRAMES }
++    }
++
++    /// Whether this frame should be left out.
++    pub(crate) fn skip(&mut self, samples: &[f32]) -> bool {
++        if !self.enabled || samples.is_empty() {
++            return false;
++        }
++        let energy = samples.iter().map(|v| v * v).sum::<f32>() / samples.len() as f32;
++        if energy.sqrt() >= Self::QUIET_RMS {
++            self.quiet_run = 0;
++            return false;
++        }
++        self.quiet_run = self.quiet_run.saturating_add(1);
++        self.quiet_run > Self::KEEP_FRAMES
++    }
++}
++
++struct GatedMemoEncoder {
++    inner: MemoEncoder,
++    gate: SilenceGate,
++}
++
++impl GatedMemoEncoder {
++    fn new(format: MemoFormat) -> VoiceMemoResult<Self> {
++        Ok(Self { inner: MemoEncoder::new(format)?, gate: SilenceGate::new() })
++    }
++}
++
++impl RecordingCodec for GatedMemoEncoder {
++    fn format(&self) -> MemoFormat {
++        self.inner.format()
++    }
++    fn encode(&mut self, frame: &RawAudioFrame) -> VoiceMemoResult<Vec<u8>> {
++        self.inner.encode(frame)
++    }
++    fn silence_gate(&mut self) -> Option<&mut SilenceGate> {
++        Some(&mut self.gate)
++    }
+ }
+ impl RecordingCodec for OpusEncoderState {
+     fn format(&self) -> MemoFormat {
+@@ -389,7 +451,7 @@ struct RecordingActor {
+     stream: crate::voice::CaptureStream,
+     capture_rx: mpsc::Receiver<RawAudioFrame>,
+     command_rx: mpsc::Receiver<RecorderCommand>,
+-    encoder: MemoEncoder,
++    encoder: GatedMemoEncoder,
+     status: Arc<Mutex<VoiceMemoStatus>>,
+     session_id: u64,
+ }
+@@ -508,7 +570,7 @@ pub async fn start_recording_format(
+     let runtime = tokio::runtime::Handle::current();
+     let (started_tx, started_rx) = oneshot::channel::<VoiceMemoResult<()>>();
+     let task = tokio::task::spawn_blocking(move || {
+-        let encoder = match MemoEncoder::new(format) {
++        let encoder = match GatedMemoEncoder::new(format) {
+             Ok(encoder) => encoder,
+             Err(error) => {
+                 let _ = started_tx.send(Err(format!(
+@@ -1143,6 +1205,12 @@ fn encode_captured_frame(
+         .fold(0.0f32, |current, sample| current.max(sample.abs()))
+         .clamp(0.0, 1.0);
+     let level = frame_level(peak);
++    if encoder
++        .silence_gate()
++        .is_some_and(|gate| gate.skip(&frame.samples))
++    {
++        return Ok(level);
++    }
+     let encoded = encoder.encode(&frame)?;
+     if encoded.is_empty() || encoded.len() > MAX_RECORDING_PACKET_BYTES {
+         return Err("Voice memo encoder produced an invalid frame".to_string());
+@@ -1196,6 +1264,10 @@ fn pad_recording_to_minimum_duration(
+     if frames.len() >= MIN_FRAME_COUNT {
+         return Ok(0);
+     }
++    // The padding is silence on purpose: the pause shortener must let it in.
++    if let Some(gate) = encoder.silence_gate() {
++        gate.enabled = false;
++    }
+     while frames.len() < MIN_FRAME_COUNT {
+         let silence = RawAudioFrame::new(
+             PROFILE.channels(),
+@@ -1876,4 +1948,25 @@ mod tests {
+         );
+         assert_eq!(waveform.len(), 2);
+     }
 +
 +    #[test]
-+    #[ignore = "benchmark: RATSPEAK_BENCH_IMG=photo.jpg"]
-+    fn bench_real_photo() {
-+        let Ok(path) = std::env::var("RATSPEAK_BENCH_IMG") else { return };
-+        let dir = TempDir::new().unwrap();
-+        for profile in [ImageSizeProfile::Small, ImageSizeProfile::Medium, ImageSizeProfile::Large] {
-+            let output = dir.path().join("out");
-+            let started = std::time::Instant::now();
-+            let prepared = prepare_image_attachment(Path::new(&path), &output, "p.jpg", profile, 128_000_000).unwrap();
-+            eprintln!("BENCH {profile:?}: {}x{} {} bytes in {:?}", prepared.width, prepared.height, prepared.size, started.elapsed());
-+        }
++    fn pauses_are_shortened_and_leading_silence_is_dropped() {
++        let mut encoder = GatedMemoEncoder::new(MemoFormat::Opus).unwrap();
++        let (mut frames, mut levels) = (Vec::new(), Vec::new());
++        let samples = PROFILE.sample_frames_per_packet() * usize::from(PROFILE.channels());
++        let quiet = || RawAudioFrame::new(PROFILE.channels(), vec![0.0; samples]).unwrap();
++        let loud = || {
++            let tone: Vec<f32> = (0..samples).map(|i| (i as f32 * 0.05).sin() * 0.3).collect();
++            RawAudioFrame::new(PROFILE.channels(), tone).unwrap()
++        };
++        for _ in 0..20 { encode_captured_frame(&mut encoder, quiet(), &mut frames, &mut levels).unwrap(); }
++        assert_eq!(frames.len(), 0, "leading silence dropped");
++        for _ in 0..10 { encode_captured_frame(&mut encoder, loud(), &mut frames, &mut levels).unwrap(); }
++        for _ in 0..30 { encode_captured_frame(&mut encoder, quiet(), &mut frames, &mut levels).unwrap(); }
++        for _ in 0..10 { encode_captured_frame(&mut encoder, loud(), &mut frames, &mut levels).unwrap(); }
++        assert_eq!(frames.len(), 10 + SilenceGate::KEEP_FRAMES as usize + 10);
++        assert_eq!(frames.len(), levels.len());
++        let draft = finish_draft(frames, levels).unwrap();
++        assert!(voice_memo_waveform(&draft.data, MemoFormat::Opus).is_ok());
 +    }
  }

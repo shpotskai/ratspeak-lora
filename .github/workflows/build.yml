@@ -120,6 +120,8 @@ jobs:
             printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
             password="$KEYSTORE_PASSWORD"
             alias=ratspeak-lora
+            keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$password" -alias "$alias" >/dev/null
+            echo "Signing with the saved key"
           else
             # No key saved in the repository's secrets yet: a key for this build
             # only. The two apps still trust each other; a later build signed
