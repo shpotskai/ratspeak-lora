@@ -1,3 +1,40 @@
+diff --git a/dashboard/index.html b/dashboard/index.html
+index 04ed00b..a29d6a6 100644
+--- a/dashboard/index.html
++++ b/dashboard/index.html
+@@ -31,6 +31,7 @@
+         <div class="ui-sidebar-sep" role="presentation"></div>
+         <a class="ui-nav-item" data-view="contacts" href="#contacts"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="lbl">Contacts</span><span class="ui-tooltip shell-tip" aria-hidden="true">Contacts</span></a>
+         <a class="ui-nav-item" data-view="peers" href="#peers"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span class="lbl">Peers</span><span class="ui-tooltip shell-tip" aria-hidden="true">Peers</span></a>
++        <button type="button" class="ui-nav-item" id="nav-network-app" title="Ratspeak Core: интерфейсы, RNode, подключения"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="16" y="2" width="6" height="6" rx="1"/><rect x="9" y="16" width="6" height="6" rx="1"/><path d="M5 8v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><line x1="12" y1="13" x2="12" y2="16"/></svg><span class="lbl">Сеть и радио</span><span class="ui-tooltip shell-tip" aria-hidden="true">Сеть и радио</span></button>
+         <div class="ui-sidebar-sep" role="presentation"></div>
+         <a class="ui-nav-item" data-view="identity" href="#identity"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="lbl">Profile</span><span class="ui-tooltip shell-tip" aria-hidden="true">Profile</span></a>
+         <a class="ui-nav-item" data-view="settings" href="#settings"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="lbl">Settings</span><span class="ui-tooltip shell-tip" aria-hidden="true">Settings</span></a>
+diff --git a/dashboard/static/js/host_state.js b/dashboard/static/js/host_state.js
+index 5a73c18..05eb3f0 100644
+--- a/dashboard/static/js/host_state.js
++++ b/dashboard/static/js/host_state.js
+@@ -926,6 +926,20 @@
+         });
+     };
+ 
++    // ratspeak-lora: the sidebar's "Network and radio" opens Ratspeak Core's window
++    // (interfaces, RNode, connections), which has no tray icon of its own on Windows.
++    (function bindNetworkNav() {
++        var button = document.getElementById && document.getElementById('nav-network-app');
++        if (button && button.addEventListener) {
++            button.addEventListener('click', function(event) {
++                if (event && event.preventDefault) event.preventDefault();
++                RS.openNetworkApp();
++            });
++        } else if (!button && document.readyState === 'loading' && document.addEventListener) {
++            document.addEventListener('DOMContentLoaded', bindNetworkNav);
++        }
++    })();
++
+     // Turn on: Ratspeak starts Ratspeak Core (desktop and Android; the shell's `core_turn_on`).
+     RS.turnOnCore = function() {
+         return RS.invoke('core_turn_on').catch(function() {
 diff --git a/dashboard/static/js/lxmf.js b/dashboard/static/js/lxmf.js
 index d4b8c83..a31b785 100644
 --- a/dashboard/static/js/lxmf.js
