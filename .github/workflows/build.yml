@@ -77,6 +77,8 @@ jobs:
         run: |
           git -C ratspeak-core apply --whitespace=nowarn "$GITHUB_WORKSPACE/lora/patches/ratspeak-core.patch"
           git -C Ratspeak apply --whitespace=nowarn "$GITHUB_WORKSPACE/lora/patches/Ratspeak.patch"
+          mkdir -p ratspeak-core/crates/ratspeak-runtime/assets/lyra
+          cp lora/assets/lyra/*.lyrb lora/assets/lyra/rvq.bin ratspeak-core/crates/ratspeak-runtime/assets/lyra/
 
       - uses: actions/setup-node@v4
         with: { node-version: "${{ env.NODE_VERSION }}" }
@@ -212,7 +214,10 @@ jobs:
 
       - name: Apply patch
         shell: bash
-        run: git -C ratspeak-core apply --whitespace=nowarn "$GITHUB_WORKSPACE/lora/patches/ratspeak-core.patch"
+        run: |
+          git -C ratspeak-core apply --whitespace=nowarn "$GITHUB_WORKSPACE/lora/patches/ratspeak-core.patch"
+          mkdir -p ratspeak-core/crates/ratspeak-runtime/assets/lyra
+          cp lora/assets/lyra/*.lyrb lora/assets/lyra/rvq.bin ratspeak-core/crates/ratspeak-runtime/assets/lyra/
 
       - uses: actions/setup-node@v4
         with: { node-version: "${{ env.NODE_VERSION }}" }
@@ -264,10 +269,91 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  windows-app:
+    name: Windows (Ratspeak)
+    needs: sources
+    runs-on: windows-latest
+    timeout-minutes: 200
+    steps:
+      - name: Preserve source bytes
+        shell: bash
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with: { path: lora }
+      - uses: actions/checkout@v4
+        with: { repository: ratspeak/rsReticulum, ref: "${{ needs.sources.outputs.rsreticulum }}", path: rsReticulum }
+      - uses: actions/checkout@v4
+        with: { repository: ratspeak/rsLXMF, ref: "${{ needs.sources.outputs.rslxmf }}", path: rsLXMF }
+      - uses: actions/checkout@v4
+        with: { repository: ratspeak/rsLXST, ref: "${{ needs.sources.outputs.rslxst }}", path: rsLXST }
+      - uses: actions/checkout@v4
+        with: { repository: ratspeak/lrgp-rs, ref: "${{ needs.sources.outputs.lrgp }}", path: lrgp-rs }
+      - uses: actions/checkout@v4
+        with: { repository: ratspeak/ratspeak-core, ref: "${{ needs.sources.outputs.core }}", path: ratspeak-core }
+      - uses: actions/checkout@v4
+        with: { repository: ratspeak/Ratspeak, ref: "${{ needs.sources.outputs.app }}", path: Ratspeak }
+
+      - name: Apply patch
+        shell: bash
+        run: |
+          git -C Ratspeak apply --whitespace=nowarn "$GITHUB_WORKSPACE/lora/patches/Ratspeak.patch"
+          git -C ratspeak-core apply --whitespace=nowarn "$GITHUB_WORKSPACE/lora/patches/ratspeak-core.patch"
+          mkdir -p ratspeak-core/crates/ratspeak-runtime/assets/lyra
+          cp lora/assets/lyra/*.lyrb lora/assets/lyra/rvq.bin ratspeak-core/crates/ratspeak-runtime/assets/lyra/
+
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: "${{ env.RUST_TOOLCHAIN }}" }
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-app
+          workspaces: |
+            Ratspeak/src-tauri
+
+      - name: Install Tauri CLI
+        shell: bash
+        working-directory: Ratspeak
+        run: bash scripts/release/install-tauri-cli.sh "$TAURI_CLI"
+
+      - name: Build CSS
+        shell: bash
+        run: bash Ratspeak/dashboard/build-css.sh
+
+      - name: Put Git's bash first for Tauri's build hooks
+        shell: bash
+        run: printf '%s\n' 'C:\Program Files\Git\bin' >> "$GITHUB_PATH"
+
+      - name: Build the installer
+        shell: bash
+        working-directory: Ratspeak/src-tauri
+        run: |
+          unset TAURI_CONFIG TAURI_DEV_HOST
+          work="$(cygpath -u "$RUNNER_TEMP")/installer"
+          mkdir -p "$work"
+          node ../scripts/release/licence-text.mjs .. "$work/licence.txt"
+          printf '{"bundle":{"licenseFile":"%s"}}' "$(cygpath -m "$work/licence.txt")" > "$work/licence.json"
+          cargo tauri build --bundles nsis --config "$work/licence.json" -- --locked
+
+      - name: Collect the installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          exe=$(find Ratspeak/src-tauri/target/release/bundle/nsis -maxdepth 1 -name '*.exe' | head -1)
+          cp "$exe" out/Ratspeak-LoRa-windows-x64-setup.exe
+          (cd out && sha256sum -- *.exe > checksums-windows-app.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-app
+          path: out/*
+          if-no-files-found: error
+
   release:
     name: Publish release
-    needs: [sources, android, windows]
-    if: ${{ always() && needs.sources.result == 'success' && (needs.android.result == 'success' || needs.windows.result == 'success') }}
+    needs: [sources, android, windows, windows-app]
+    if: ${{ always() && needs.sources.result == 'success' && (needs.android.result == 'success' || needs.windows.result == 'success' || needs.windows-app.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -282,8 +368,8 @@ jobs:
           {
             echo "Ratspeak LoRa — сборка $TAG на основе Ratspeak 2.0.3 / Ratspeak Core 1.0.3."
             echo
-            echo "Android: поставь **оба** APK (Core и Ratspeak). Windows: поставь Core из этого релиза и официальный Ratspeak для Windows."
+            echo "Android: поставь **оба** APK (Core и Ratspeak). Windows: поставь **оба** установщика (Core и Ratspeak) из этого релиза."
             echo
-            echo "Android: ${{ needs.android.result }}, Windows: ${{ needs.windows.result }}"
+            echo "Android: ${{ needs.android.result }}, Windows Core: ${{ needs.windows.result }}, Windows Ratspeak: ${{ needs.windows-app.result }}"
           } > notes.md
           gh release create "$TAG" dist/* --title "Ratspeak LoRa $TAG" --notes-file notes.md --target "$GITHUB_SHA"

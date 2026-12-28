@@ -1,3 +1,39 @@
+diff --git a/dashboard/static/js/lxmf.js b/dashboard/static/js/lxmf.js
+index d4b8c83..a31b785 100644
+--- a/dashboard/static/js/lxmf.js
++++ b/dashboard/static/js/lxmf.js
+@@ -3545,7 +3545,7 @@ function _conversationPreviewForMessage(message) {
+     if (!message) return '';
+     var title = (message.title || '').trim();
+     if (title) return _messagePlainContent(message, !!message.audio).trim();
+-    if (message.audio && (Number(message.audio.mode) === 0x10 || Number(message.audio.mode) === 0x03)) return 'Voice message';
++    if (message.audio && (Number(message.audio.mode) === 0x10 || Number(message.audio.mode) === 0x03 || (Number(message.audio.mode) === 0xFF && message.audio.supported !== false))) return 'Voice message';
+     if (message.audio) return 'Unsupported audio';
+     var raw = (_messageIsMarkdown(message) ? _stripMessageMarkdown(message.content) : (message.content || '')).trim();
+     var content = raw.replace(/\n?\[File:[^\]]*\]\s*$/, '').trim();
+@@ -6112,7 +6112,7 @@ function clearPendingFile() {
+ function setReplyTarget(msgData) {
+     var replyContent = _messagePlainContent(msgData, !!msgData.audio).substring(0, 100);
+     if (msgData.audio && !replyContent.trim()) {
+-        replyContent = (Number(msgData.audio.mode) === 0x10 || Number(msgData.audio.mode) === 0x03) ? 'Voice message' : 'Unsupported audio';
++        replyContent = (Number(msgData.audio.mode) === 0x10 || Number(msgData.audio.mode) === 0x03 || (Number(msgData.audio.mode) === 0xFF && msgData.audio.supported !== false)) ? 'Voice message' : 'Unsupported audio';
+     }
+     _replyTarget = {
+         id: msgData.id,
+diff --git a/dashboard/static/js/voice_memos.js b/dashboard/static/js/voice_memos.js
+index bfbc0d6..51c3199 100644
+--- a/dashboard/static/js/voice_memos.js
++++ b/dashboard/static/js/voice_memos.js
+@@ -117,7 +117,8 @@
+         return formatDuration(clampPlaybackFraction(fraction) * duration) + ' of ' + formatDuration(duration);
+     }
+     function isAudio(audio) {
+-        return Number(audio && audio.mode) === 0x10 || Number(audio && audio.mode) === 0x03;
++        // ratspeak-lora: 0xFF carries Lyra voice messages between ratspeak-lora builds.
++        return Number(audio && audio.mode) === 0x10 || Number(audio && audio.mode) === 0x03 || Number(audio && audio.mode) === 0xFF;
+     }
+     function announce(text) {
+         var node = el('voice-memo-announcer');
 diff --git a/src-tauri/Cargo.lock b/src-tauri/Cargo.lock
 index 7570b8a..5a477a4 100644
 --- a/src-tauri/Cargo.lock
