@@ -328,7 +328,11 @@ jobs:
 
       - name: Build CSS
         shell: bash
-        run: bash Ratspeak/dashboard/build-css.sh
+        run: |
+          bash Ratspeak/dashboard/build-css.sh
+          bash ratspeak-core/dashboard/build-css.sh
+          # One app: Ratspeak Core's screens inside Ratspeak's window.
+          python lora/core-ui/embed.py ratspeak-core Ratspeak
 
       - name: Put Git's bash first for Tauri's build hooks
         shell: bash

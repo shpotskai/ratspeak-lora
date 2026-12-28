@@ -191,7 +191,7 @@ index d4cee9e..16e3a88 100644
  name = "zbus"
  version = "4.4.0"
 diff --git a/android/network-ui/src/main/AndroidManifest.xml b/android/network-ui/src/main/AndroidManifest.xml
-index 97eefc3..51f8e08 100644
+index 97eefc3..1f61c67 100644
 --- a/android/network-ui/src/main/AndroidManifest.xml
 +++ b/android/network-ui/src/main/AndroidManifest.xml
 @@ -3,6 +3,9 @@
@@ -204,18 +204,42 @@ index 97eefc3..51f8e08 100644
      <application>
          <!-- androidx.startup runs only in the default process; Tauri's window
               needs ProcessLifecycleOwner in :netui too. -->
+@@ -33,10 +36,21 @@
+             <property
+                 android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                 android:value="true" />
++        </activity>
++        <!-- ratspeak-lora: Core's home-screen icon, only until the messenger it
++             carries is installed; then Ratspeak is the one icon (LoraCompanion). -->
++        <activity-alias
++            android:name="org.ratspeak.core.LoraLauncher"
++            android:targetActivity="org.ratspeak.core.NetworkActivity"
++            android:label="@string/network_launcher_label"
++            android:icon="@mipmap/ic_launcher_network"
++            android:roundIcon="@mipmap/ic_launcher_network_round"
++            android:exported="true"
++            android:enabled="true">
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN" />
+                 <category android:name="android.intent.category.LAUNCHER" />
+             </intent-filter>
+-        </activity>
++        </activity-alias>
+     </application>
+ </manifest>
 diff --git a/android/network-ui/src/main/java/org/ratspeak/core/LoraCompanion.kt b/android/network-ui/src/main/java/org/ratspeak/core/LoraCompanion.kt
 new file mode 100644
-index 0000000..bb73ff2
+index 0000000..0cb3a6f
 --- /dev/null
 +++ b/android/network-ui/src/main/java/org/ratspeak/core/LoraCompanion.kt
-@@ -0,0 +1,160 @@
+@@ -0,0 +1,177 @@
 +package org.ratspeak.core
 +
 +import android.app.Activity
 +import android.app.AlertDialog
 +import android.app.PendingIntent
 +import android.content.BroadcastReceiver
++import android.content.ComponentName
 +import android.content.Context
 +import android.content.Intent
 +import android.content.IntentFilter
@@ -247,11 +271,26 @@ index 0000000..bb73ff2
 +    @Volatile private var busy = false
 +    private var shownThisProcess = false
 +
++    private const val LAUNCHER_ALIAS = "org.ratspeak.core.LoraLauncher"
++
++    /** One icon: Core's own goes once Ratspeak is there to open it. */
++    private fun hideLauncher(context: Context) {
++        try {
++            context.packageManager.setComponentEnabledSetting(
++                ComponentName(context.packageName, LAUNCHER_ALIAS),
++                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
++                PackageManager.DONT_KILL_APP,
++            )
++        } catch (_: Exception) {
++        }
++    }
++
 +    fun offer(activity: Activity) {
 +        if (busy || shownThisProcess || activity.isFinishing) return
 +        val build = readBuild(activity) ?: return
 +        val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 +        val installed = isInstalled(activity)
++        if (installed) hideLauncher(activity)
 +        if (installed && prefs.getString(KEY_INSTALLED, null) == build) return
 +        if (prefs.getString(KEY_SKIPPED, null) == build) return
 +        shownThisProcess = true
@@ -363,7 +402,8 @@ index 0000000..bb73ff2
 +        if (ok && build != null) {
 +            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 +                .edit().putString(KEY_INSTALLED, build).apply()
-+            Toast.makeText(context, "Ratspeak установлен. Открой его с главного экрана.", Toast.LENGTH_LONG).show()
++            hideLauncher(context)
++            Toast.makeText(context, "Ratspeak установлен. Дальше открывай его — сеть и радио внутри, в «Сеть и радио».", Toast.LENGTH_LONG).show()
 +        } else {
 +            shownThisProcess = false
 +            Toast.makeText(context, "Ratspeak не установлен. Попробуй ещё раз, открыв Ratspeak Core.", Toast.LENGTH_LONG).show()
@@ -447,6 +487,108 @@ index 09c8b6f..223bda4 100644
          .into_iter()
          .find(|format| format.filename() == filename && format.mime() == mime)
  }
+diff --git a/crates/ratspeak-host/src/events.rs b/crates/ratspeak-host/src/events.rs
+index ccd2295..3d9aaee 100644
+--- a/crates/ratspeak-host/src/events.rs
++++ b/crates/ratspeak-host/src/events.rs
+@@ -120,11 +120,18 @@ pub fn while_locked<'a>(
+     Some(Cow::Owned(event))
+ }
+ 
++/// ratspeak-lora: Ratspeak and Ratspeak Core are one app; the messenger's window
++/// shows Core's screens, so it hears what Core hears.
++pub const LORA_ONE_APP: bool = true;
++
+ /// Whether `client` receives `event` at all.
+ pub fn delivers(client: ClientKind, event: &str) -> bool {
+     if TARGETED_EVENTS.contains(&event) {
+         return false;
+     }
++    if LORA_ONE_APP && client == ClientKind::Messenger {
++        return true;
++    }
+     match client {
+         // The full statistics and configuration are Ratspeak Core's; the
+         // messenger reads `network_status` and `network_reach`.
+@@ -371,6 +378,8 @@ mod tests {
+     }
+ 
+     #[test]
++
++    #[ignore = "ratspeak-lora: Ratspeak is also Ratspeak Core"]
+     fn the_messenger_hears_status_and_reach_but_not_the_full_statistics() {
+         for withheld in [StatsUpdate::NAME, HubInterfacesUpdate::NAME, CLIENTS_EVENT] {
+             assert!(!delivers(ClientKind::Messenger, withheld), "{withheld}");
+@@ -445,6 +454,8 @@ mod tests {
+     }
+ 
+     #[test]
++
++    #[ignore = "ratspeak-lora: Ratspeak is also Ratspeak Core"]
+     fn what_apps_registered_for_alerts_is_the_network_apps() {
+         assert!(!delivers(ClientKind::Messenger, ClientAlertsChanged::NAME));
+         assert!(delivers(ClientKind::NetworkApp, ClientAlertsChanged::NAME));
+@@ -452,6 +463,8 @@ mod tests {
+     }
+ 
+     #[test]
++
++    #[ignore = "ratspeak-lora: Ratspeak is also Ratspeak Core"]
+     fn activity_stays_with_the_network_app() {
+         assert!(!delivers(ClientKind::Messenger, "activity_status_v1"));
+         assert!(delivers(ClientKind::NetworkApp, "activity_status_v1"));
+diff --git a/crates/ratspeak-host/src/server.rs b/crates/ratspeak-host/src/server.rs
+index 5ee5189..ffba95a 100644
+--- a/crates/ratspeak-host/src/server.rs
++++ b/crates/ratspeak-host/src/server.rs
+@@ -1146,8 +1146,9 @@ fn may_call(kind: ClientKind, profile: Profile, name: &str) -> bool {
+             true
+         }
+         ClientKind::NetworkApp | ClientKind::Cli => true,
+-        // A command this host lacks is answered as unknown, for the app to update.
+-        ClientKind::Messenger => ratspeak_api::MESSENGER_COMMANDS.contains(&name) || !answers(name),
++        // ratspeak-lora: Ratspeak shows Ratspeak Core's screens in its own window,
++        // so the messenger may do whatever Core may.
++        ClientKind::Messenger => true,
+         ClientKind::Browser | ClientKind::ThirdParty => {
+             !ratspeak_api::SECRET_REPLIES.contains(&name)
+                 && !ratspeak_runtime::browser_access::policy::is_administration(name)
+@@ -1521,7 +1522,8 @@ async fn session(server: Arc<Server>, connection: Connection, allowed: Option<Cl
+                 tokio::spawn(async move {
+                     // Core being off is the reason, ahead of what the messenger may not do.
+                     let refused = offline_refusal(&server.state, &name).or_else(|| {
+-                        (kind == ClientKind::Messenger)
++                        // ratspeak-lora: no messenger-only limits (see `may_call`).
++                        (kind == ClientKind::Messenger && !crate::events::LORA_ONE_APP)
+                             .then(|| messenger_refusal(&server.state, &name, &payload))
+                             .flatten()
+                     });
+@@ -1783,6 +1785,7 @@ mod tests {
+ 
+     // The server answers these itself, so the registry alone cannot gate them.
+     #[test]
++    #[ignore = "ratspeak-lora: Ratspeak is also Ratspeak Core"]
+     fn the_messenger_registers_its_alerts_but_never_reads_or_acts_on_them() {
+         for name in [RegisterClientAlerts::NAME, UnregisterClientAlerts::NAME] {
+             assert!(
+@@ -1827,6 +1830,8 @@ mod tests {
+     }
+ 
+     #[test]
++
++    #[ignore = "ratspeak-lora: Ratspeak is also Ratspeak Core"]
+     fn only_the_network_app_and_the_cli_receive_secrets() {
+         for kind in [ClientKind::NetworkApp, ClientKind::Cli] {
+             assert!(may_call(kind, Profile::Full, "reveal_identity_mnemonic"));
+@@ -1860,6 +1865,8 @@ mod tests {
+     }
+ 
+     #[test]
++
++    #[ignore = "ratspeak-lora: Ratspeak is also Ratspeak Core"]
+     fn the_messenger_shows_a_phrase_only_from_a_host_of_its_own() {
+         for name in EMBEDDED_MESSENGER_COMMANDS {
+             assert!(crate::registry::handler(name).is_some(), "{name}");
 diff --git a/crates/ratspeak-runtime/Cargo.toml b/crates/ratspeak-runtime/Cargo.toml
 index 06fa913..f661e48 100644
 --- a/crates/ratspeak-runtime/Cargo.toml
