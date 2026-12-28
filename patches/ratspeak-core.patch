@@ -190,6 +190,199 @@ index d4cee9e..16e3a88 100644
  [[package]]
  name = "zbus"
  version = "4.4.0"
+diff --git a/android/network-ui/src/main/AndroidManifest.xml b/android/network-ui/src/main/AndroidManifest.xml
+index 97eefc3..51f8e08 100644
+--- a/android/network-ui/src/main/AndroidManifest.xml
++++ b/android/network-ui/src/main/AndroidManifest.xml
+@@ -3,6 +3,9 @@
+      Ratspeak opens it by its component, org.ratspeak.core/.NetworkActivity. -->
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:tools="http://schemas.android.com/tools">
++    <!-- ratspeak-lora: installs the Ratspeak messenger carried in the APK. -->
++    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
++
+     <application>
+         <!-- androidx.startup runs only in the default process; Tauri's window
+              needs ProcessLifecycleOwner in :netui too. -->
+diff --git a/android/network-ui/src/main/java/org/ratspeak/core/LoraCompanion.kt b/android/network-ui/src/main/java/org/ratspeak/core/LoraCompanion.kt
+new file mode 100644
+index 0000000..bb73ff2
+--- /dev/null
++++ b/android/network-ui/src/main/java/org/ratspeak/core/LoraCompanion.kt
+@@ -0,0 +1,160 @@
++package org.ratspeak.core
++
++import android.app.Activity
++import android.app.AlertDialog
++import android.app.PendingIntent
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.content.pm.PackageInstaller
++import android.content.pm.PackageManager
++import android.net.Uri
++import android.os.Handler
++import android.os.Looper
++import android.provider.Settings
++import android.widget.Toast
++import androidx.core.content.ContextCompat
++import androidx.core.content.IntentCompat
++import java.io.IOException
++
++/**
++ * ratspeak-lora: one APK for the phone. Ratspeak Core carries the Ratspeak
++ * messenger of the same build in its assets and offers to install it (or to
++ * bring it up to this build) the first time its window opens.
++ */
++object LoraCompanion {
++    private const val MESSENGER = "org.ratspeak.android"
++    private const val APK_ASSET = "ratspeak-lora/messenger.apk"
++    private const val BUILD_ASSET = "ratspeak-lora/build.txt"
++    private const val PREFS = "ratspeak_lora_companion"
++    private const val KEY_INSTALLED = "installed_build"
++    private const val KEY_SKIPPED = "skipped_build"
++    private const val ACTION = "org.ratspeak.core.LORA_COMPANION_STATUS"
++
++    @Volatile private var busy = false
++    private var shownThisProcess = false
++
++    fun offer(activity: Activity) {
++        if (busy || shownThisProcess || activity.isFinishing) return
++        val build = readBuild(activity) ?: return
++        val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++        val installed = isInstalled(activity)
++        if (installed && prefs.getString(KEY_INSTALLED, null) == build) return
++        if (prefs.getString(KEY_SKIPPED, null) == build) return
++        shownThisProcess = true
++        val title = if (installed) "Обновить Ratspeak?" else "Установить Ratspeak?"
++        val text = if (installed) {
++            "В Ratspeak Core LoRa есть мессенджер Ratspeak из той же сборки ($build). Обновить его сейчас?"
++        } else {
++            "Ratspeak Core LoRa — это сеть и радио. Чтобы писать сообщения, нужен мессенджер Ratspeak: " +
++                "он уже внутри, установка займёт несколько секунд."
++        }
++        AlertDialog.Builder(activity)
++            .setTitle(title)
++            .setMessage(text)
++            .setPositiveButton(if (installed) "Обновить" else "Установить") { _, _ -> install(activity, build) }
++            .setNegativeButton("Не сейчас", null)
++            .setNeutralButton("Не спрашивать") { _, _ ->
++                prefs.edit().putString(KEY_SKIPPED, build).apply()
++            }
++            .show()
++    }
++
++    private fun readBuild(context: Context): String? = try {
++        context.assets.open(BUILD_ASSET).use { it.readBytes().decodeToString().trim() }.ifEmpty { null }
++    } catch (_: IOException) {
++        null
++    }
++
++    private fun isInstalled(context: Context): Boolean = try {
++        context.packageManager.getPackageInfo(MESSENGER, 0)
++        true
++    } catch (_: PackageManager.NameNotFoundException) {
++        false
++    }
++
++    private fun install(activity: Activity, build: String) {
++        val app = activity.applicationContext
++        if (!app.packageManager.canRequestPackageInstalls()) {
++            // Android asks once whether Core may install apps; the offer comes
++            // back when the window opens again.
++            shownThisProcess = false
++            Toast.makeText(activity, "Разреши Ratspeak Core устанавливать приложения и вернись назад", Toast.LENGTH_LONG).show()
++            try {
++                activity.startActivity(
++                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.packageName)),
++                )
++            } catch (_: Exception) {
++                Toast.makeText(activity, "Открой настройки и разреши установку приложений для Ratspeak Core", Toast.LENGTH_LONG).show()
++            }
++            return
++        }
++        busy = true
++        val main = Handler(Looper.getMainLooper())
++        val receiver = object : BroadcastReceiver() {
++            override fun onReceive(context: Context, intent: Intent) {
++                when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
++                    PackageInstaller.STATUS_PENDING_USER_ACTION -> {
++                        val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
++                        if (confirm != null) {
++                            confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++                            try {
++                                context.startActivity(confirm)
++                            } catch (_: Exception) {
++                                finish(context, this, false, null)
++                            }
++                        }
++                    }
++                    PackageInstaller.STATUS_SUCCESS -> finish(context, this, true, build)
++                    else -> finish(context, this, false, null)
++                }
++            }
++        }
++        ContextCompat.registerReceiver(app, receiver, IntentFilter(ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
++        Toast.makeText(activity, "Готовлю установку Ratspeak…", Toast.LENGTH_SHORT).show()
++        Thread {
++            try {
++                val installer = app.packageManager.packageInstaller
++                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
++                params.setAppPackageName(MESSENGER)
++                val id = installer.createSession(params)
++                installer.openSession(id).use { session ->
++                    app.assets.open(APK_ASSET).use { input ->
++                        session.openWrite("messenger.apk", 0, -1).use { out ->
++                            input.copyTo(out, 1 shl 16)
++                            session.fsync(out)
++                        }
++                    }
++                    var flags = PendingIntent.FLAG_UPDATE_CURRENT
++                    if (android.os.Build.VERSION.SDK_INT >= 31) flags = flags or PendingIntent.FLAG_MUTABLE
++                    val pending = PendingIntent.getBroadcast(
++                        app,
++                        id,
++                        Intent(ACTION).setPackage(app.packageName),
++                        flags,
++                    )
++                    session.commit(pending.intentSender)
++                }
++            } catch (_: Exception) {
++                main.post { finish(app, receiver, false, null) }
++            }
++        }.start()
++    }
++
++    private fun finish(context: Context, receiver: BroadcastReceiver, ok: Boolean, build: String?) {
++        busy = false
++        try {
++            context.applicationContext.unregisterReceiver(receiver)
++        } catch (_: IllegalArgumentException) {
++        }
++        if (ok && build != null) {
++            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++                .edit().putString(KEY_INSTALLED, build).apply()
++            Toast.makeText(context, "Ratspeak установлен. Открой его с главного экрана.", Toast.LENGTH_LONG).show()
++        } else {
++            shownThisProcess = false
++            Toast.makeText(context, "Ratspeak не установлен. Попробуй ещё раз, открыв Ratspeak Core.", Toast.LENGTH_LONG).show()
++        }
++    }
++}
+diff --git a/android/network-ui/src/main/java/org/ratspeak/core/NetworkActivity.kt b/android/network-ui/src/main/java/org/ratspeak/core/NetworkActivity.kt
+index dabf633..f40849c 100644
+--- a/android/network-ui/src/main/java/org/ratspeak/core/NetworkActivity.kt
++++ b/android/network-ui/src/main/java/org/ratspeak/core/NetworkActivity.kt
+@@ -176,6 +176,8 @@ class NetworkActivity : TauriActivity() {
+         super.onResume()
+         RatspeakUiBridge.windowPicking(false)
+         runBlePermission(blePermission.resumed(bleStatus()))
++        // ratspeak-lora: offer the messenger this APK carries.
++        window.decorView.postDelayed({ LoraCompanion.offer(this) }, 1_200)
+         webViewRef?.evaluateJavascript(
+             "document.dispatchEvent(new CustomEvent('rs-window-resumed'));",
+             null,
 diff --git a/crates/ratspeak-db/src/db.rs b/crates/ratspeak-db/src/db.rs
 index 1078bda..36c5917 100644
 --- a/crates/ratspeak-db/src/db.rs
