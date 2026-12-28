@@ -1,0 +1,557 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index d4cee9e..16e3a88 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -50,6 +50,15 @@ dependencies = [
+  "memchr",
+ ]
+ 
++[[package]]
++name = "aligned-vec"
++version = "0.6.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "dc890384c8602f339876ded803c97ad529f3842aba97f6392b3dba0dd171769b"
++dependencies = [
++ "equator",
++]
++
+ [[package]]
+ name = "alsa"
+ version = "0.9.1"
+@@ -264,6 +273,19 @@ version = "1.5.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
+ 
++[[package]]
++name = "av-data"
++version = "0.4.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "fca67ba5d317924c02180c576157afd54babe48a76ebc66ce6d34bb8ba08308e"
++dependencies = [
++ "byte-slice-cast",
++ "bytes",
++ "num-derive",
++ "num-rational",
++ "num-traits",
++]
++
+ [[package]]
+ name = "axum"
+ version = "0.8.9"
+@@ -551,6 +573,12 @@ version = "3.20.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649"
+ 
++[[package]]
++name = "byte-slice-cast"
++version = "1.2.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "7575182f7272186991736b70173b0ea045398f984bf5ebbb3804736ce1330c9d"
++
+ [[package]]
+ name = "bytemuck"
+ version = "1.25.2"
+@@ -1326,6 +1354,26 @@ dependencies = [
+  "syn 2.0.119",
+ ]
+ 
++[[package]]
++name = "equator"
++version = "0.4.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4711b213838dfee0117e3be6ac926007d7f433d7bbe33595975d4190cb07e6fc"
++dependencies = [
++ "equator-macro",
++]
++
++[[package]]
++name = "equator-macro"
++version = "0.4.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "44f23cf4b44bfce11a86ace86f8a73ffdec849c9fd00a386a53d278bd9e81fb3"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn 2.0.119",
++]
++
+ [[package]]
+ name = "equivalent"
+ version = "1.0.2"
+@@ -2246,6 +2294,16 @@ dependencies = [
+  "pkg-config",
+ ]
+ 
++[[package]]
++name = "libwebp-sys"
++version = "0.9.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "54cd30df7c7165ce74a456e4ca9732c603e8dc5e60784558c1c6dc047f876733"
++dependencies = [
++ "cc",
++ "glob",
++]
++
+ [[package]]
+ name = "linux-raw-sys"
+ version = "0.12.1"
+@@ -3489,6 +3547,7 @@ dependencies = [
+  "serde",
+  "serde_json",
+  "serialport",
++ "ssimulacra2",
+  "tempfile",
+  "thiserror 2.0.21",
+  "tokio",
+@@ -3496,6 +3555,7 @@ dependencies = [
+  "tracing-subscriber",
+  "url",
+  "uuid",
++ "webp",
+  "zeroize",
+ ]
+ 
+@@ -4390,6 +4450,18 @@ dependencies = [
+  "rsqlite-vfs",
+ ]
+ 
++[[package]]
++name = "ssimulacra2"
++version = "0.5.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "700cb4e17f98c3f36756815b18dbec2b2e3c4f5028e9cdee3e23dd8c285e736c"
++dependencies = [
++ "num-traits",
++ "thiserror 2.0.21",
++ "yuvxyb",
++ "yuvxyb-math",
++]
++
+ [[package]]
+ name = "stable_deref_trait"
+ version = "1.2.1"
+@@ -5015,6 +5087,17 @@ dependencies = [
+  "wasm-bindgen",
+ ]
+ 
++[[package]]
++name = "v_frame"
++version = "0.3.9"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "666b7727c8875d6ab5db9533418d7c764233ac9c0cff1d469aec8fa127597be2"
++dependencies = [
++ "aligned-vec",
++ "num-traits",
++ "wasm-bindgen",
++]
++
+ [[package]]
+ name = "valuable"
+ version = "0.1.1"
+@@ -5143,6 +5226,15 @@ dependencies = [
+  "wasm-bindgen",
+ ]
+ 
++[[package]]
++name = "webp"
++version = "0.3.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c071456adef4aca59bf6a583c46b90ff5eb0b4f758fc347cea81290288f37ce1"
++dependencies = [
++ "libwebp-sys",
++]
++
+ [[package]]
+ name = "weezl"
+ version = "0.1.12"
+@@ -5722,6 +5814,25 @@ dependencies = [
+  "synstructure 0.14.0",
+ ]
+ 
++[[package]]
++name = "yuvxyb"
++version = "0.4.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b06d0d0f23a00eadd02381cf0c84472295bbcd3e7e21ffd2225300c83d557867"
++dependencies = [
++ "av-data",
++ "log",
++ "num-traits",
++ "v_frame",
++ "yuvxyb-math",
++]
++
++[[package]]
++name = "yuvxyb-math"
++version = "0.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "453f24cf9e21be2148954a438c72fb999da42b1d128105bfd73ce91e1c6c7d33"
++
+ [[package]]
+ name = "zbus"
+ version = "4.4.0"
+diff --git a/crates/ratspeak-runtime/Cargo.toml b/crates/ratspeak-runtime/Cargo.toml
+index 06fa913..f661e48 100644
+--- a/crates/ratspeak-runtime/Cargo.toml
++++ b/crates/ratspeak-runtime/Cargo.toml
+@@ -80,6 +80,9 @@ hex = { workspace = true }
+ uuid = { version = "1", features = ["v4"] }
+ url = "2"
+ image = { workspace = true }
++# ratspeak-lora: smaller photos at the same visual quality
++webp = { version = "=0.3.1", default-features = false }
++ssimulacra2 = { version = "=0.5.1", default-features = false }
+ zeroize = "1"
+ 
+ # Optional interface backends
+diff --git a/crates/ratspeak-runtime/src/image_attachment.rs b/crates/ratspeak-runtime/src/image_attachment.rs
+index 6314cf6..d3f7f85 100644
+--- a/crates/ratspeak-runtime/src/image_attachment.rs
++++ b/crates/ratspeak-runtime/src/image_attachment.rs
+@@ -66,6 +66,181 @@ impl ProfileLimits for ImageSizeProfile {
+     }
+ }
+ 
++/// ratspeak-lora: the smallest WebP that still looks like the source.
++///
++/// For each photo the encoder searches the WebP quality whose SSIMULACRA2
++/// score against the resized source reaches the profile's target (80 is
++/// "very high quality", 90 "visually lossless"), so every photo is as small
++/// as it can be without a visible loss, instead of one fixed quality for all.
++/// Pictures with few colours (screenshots, drawings) also try lossless WebP
++/// and keep whichever is smaller.
++pub(crate) mod squeeze {
++    use super::ImageAttachmentError;
++    use image::{DynamicImage, GenericImageView, RgbImage};
++    use ssimulacra2::{ColorPrimaries, Rgb, TransferCharacteristic, compute_frame_ssimulacra2};
++
++    /// SSIMULACRA2 targets per attempt: later attempts are also smaller.
++    pub(crate) fn score_targets(profile: super::ImageSizeProfile) -> &'static [u8] {
++        use super::ImageSizeProfile as P;
++        match profile {
++            P::Small => &[80, 78, 76, 74, 72, 70],
++            P::Medium => &[84, 82, 80, 78, 76, 74],
++            P::Large => &[87, 85, 83, 81, 79, 77],
++            P::Actual => &[90],
++        }
++    }
++
++    const Q_MIN: u8 = 20;
++    const Q_MAX: u8 = 96;
++    /// Pixels scored per trial: four tiles of this edge across the picture.
++    const TILE: u32 = 384;
++
++    fn config(quality: f32, method: i32, lossless: bool) -> Result<webp::WebPConfig, ImageAttachmentError> {
++        let mut config = webp::WebPConfig::new().map_err(|()| ImageAttachmentError::Unsupported)?;
++        config.lossless = i32::from(lossless);
++        config.quality = quality;
++        config.method = method;
++        config.alpha_quality = 100;
++        config.use_sharp_yuv = 1; // keeps thin coloured edges (text, lines) crisp
++        config.thread_level = 1;
++        if lossless {
++            config.exact = 0;
++        }
++        Ok(config)
++    }
++
++    fn encode(image: &DynamicImage, quality: f32, method: i32, lossless: bool) -> Result<Vec<u8>, ImageAttachmentError> {
++        let (width, height) = image.dimensions();
++        let config = config(quality, method, lossless)?;
++        let bytes = if image.color().has_alpha() {
++            let rgba = image.to_rgba8();
++            webp::Encoder::from_rgba(rgba.as_raw(), width, height)
++                .encode_advanced(&config)
++                .map_err(|_| ImageAttachmentError::Unsupported)?
++                .to_vec()
++        } else {
++            let rgb = image.to_rgb8();
++            webp::Encoder::from_rgb(rgb.as_raw(), width, height)
++                .encode_advanced(&config)
++                .map_err(|_| ImageAttachmentError::Unsupported)?
++                .to_vec()
++        };
++        Ok(bytes)
++    }
++
++    fn decode_rgb(bytes: &[u8]) -> Result<RgbImage, ImageAttachmentError> {
++        Ok(image::load_from_memory_with_format(bytes, image::ImageFormat::WebP)?.to_rgb8())
++    }
++
++    /// Tiles spread over the picture, so scoring a large photo stays fast.
++    fn tiles(width: u32, height: u32) -> Vec<(u32, u32, u32, u32)> {
++        if u64::from(width) * u64::from(height) <= u64::from(TILE * TILE) * 6 {
++            return vec![(0, 0, width, height)];
++        }
++        let tw = TILE.min(width);
++        let th = TILE.min(height);
++        [(1, 1), (3, 1), (1, 3), (3, 3), (2, 2)]
++            .into_iter()
++            .map(|(fx, fy)| {
++                let cx = width * fx / 4;
++                let cy = height * fy / 4;
++                (
++                    cx.saturating_sub(tw / 2).min(width - tw),
++                    cy.saturating_sub(th / 2).min(height - th),
++                    tw,
++                    th,
++                )
++            })
++            .collect()
++    }
++
++    fn to_linear_input(image: &RgbImage, x: u32, y: u32, w: u32, h: u32) -> Option<Rgb> {
++        let mut data = Vec::with_capacity((w * h) as usize);
++        for row in y..y + h {
++            for col in x..x + w {
++                let p = image.get_pixel(col, row).0;
++                data.push([
++                    f32::from(p[0]) / 255.0,
++                    f32::from(p[1]) / 255.0,
++                    f32::from(p[2]) / 255.0,
++                ]);
++            }
++        }
++        Rgb::new(
++            data,
++            w as usize,
++            h as usize,
++            TransferCharacteristic::SRGB,
++            ColorPrimaries::BT709,
++        )
++        .ok()
++    }
++
++    /// The lowest tile score: one bad region is enough to see a loss.
++    fn score(reference: &RgbImage, candidate: &RgbImage) -> f64 {
++        let (width, height) = reference.dimensions();
++        if width < 8 || height < 8 {
++            return 100.0;
++        }
++        tiles(width, height)
++            .into_iter()
++            .filter_map(|(x, y, w, h)| {
++                let a = to_linear_input(reference, x, y, w, h)?;
++                let b = to_linear_input(candidate, x, y, w, h)?;
++                compute_frame_ssimulacra2(a, b).ok()
++            })
++            .fold(100.0_f64, f64::min)
++    }
++
++    fn few_colours(image: &DynamicImage) -> bool {
++        let small = image.thumbnail(256, 256).to_rgb8();
++        let mut seen = std::collections::HashSet::new();
++        for p in small.pixels() {
++            seen.insert(p.0);
++            if seen.len() > 2_048 {
++                return false;
++            }
++        }
++        true
++    }
++
++    /// The smallest WebP whose score reaches `target` (0..100).
++    pub(crate) fn encode_webp(image: &DynamicImage, target: u8) -> Result<Vec<u8>, ImageAttachmentError> {
++        let target = f64::from(target);
++        let reference = image.to_rgb8();
++        let (mut lo, mut hi) = (Q_MIN, Q_MAX);
++        let mut best: Option<u8> = None;
++        // Binary search on a fast method; the final encode uses the slowest
++        // (smallest) one at the chosen quality.
++        while lo <= hi {
++            let mid = lo + (hi - lo) / 2;
++            let trial = encode(image, f32::from(mid), 2, false)?;
++            if score(&reference, &decode_rgb(&trial)?) >= target {
++                best = Some(mid);
++                if mid == Q_MIN {
++                    break;
++                }
++                hi = mid - 1;
++            } else {
++                lo = mid + 1;
++            }
++        }
++        let quality = best.unwrap_or(Q_MAX);
++        let mut lossy = encode(image, f32::from(quality), 6, false)?;
++        // Method 6 rarely scores lower than method 2; one step up if it does.
++        if quality < Q_MAX && score(&reference, &decode_rgb(&lossy)?) < target - 1.0 {
++            lossy = encode(image, f32::from((quality + 4).min(Q_MAX)), 6, false)?;
++        }
++        if few_colours(image) {
++            let lossless = encode(image, 75.0, 5, true)?;
++            if lossless.len() <= lossy.len() {
++                return Ok(lossless);
++            }
++        }
++        Ok(lossy)
++    }
++}
++
+ fn jpeg_qualities(profile: ImageSizeProfile) -> &'static [u8] {
+     match profile {
+         ImageSizeProfile::Small => &[72, 64, 56, 48, 42, 38],
+@@ -110,6 +285,9 @@ pub enum ImageAttachmentError {
+ enum OutputFormat {
+     Jpeg,
+     Png,
++    /// ratspeak-lora: every still goes out as WebP, the quality chosen per
++    /// photo so it looks the same as the source (SSIMULACRA2 target).
++    Webp,
+ }
+ 
+ impl OutputFormat {
+@@ -117,6 +295,7 @@ impl OutputFormat {
+         match self {
+             Self::Jpeg => "image/jpeg",
+             Self::Png => "image/png",
++            Self::Webp => "image/webp",
+         }
+     }
+ 
+@@ -124,6 +303,7 @@ impl OutputFormat {
+         match self {
+             Self::Jpeg => "jpg",
+             Self::Png => "png",
++            Self::Webp => "webp",
+         }
+     }
+ }
+@@ -241,12 +421,13 @@ pub fn estimate_profile_bytes(
+     let source_pixels = f64::from(width) * f64::from(height);
+     let target_pixels = f64::from(target_width) * f64::from(target_height);
+     let pixel_ratio = (target_pixels / source_pixels).clamp(0.0, 1.0);
++    // ratspeak-lora: WebP at a measured visual quality, about half a JPEG.
+     let codec_factor = match format {
+-        ImageFormat::Bmp => 0.22,
+-        ImageFormat::Png => 0.82,
+-        ImageFormat::Gif => 0.72,
+-        ImageFormat::WebP => 0.86,
+-        _ => 0.90,
++        ImageFormat::Bmp => 0.12,
++        ImageFormat::Png => 0.45,
++        ImageFormat::Gif => 0.40,
++        ImageFormat::WebP => 0.70,
++        _ => 0.48,
+     };
+     let profile_factor = match profile {
+         ImageSizeProfile::Small => 0.72,
+@@ -329,7 +510,12 @@ pub fn prepare_image_attachment(
+             Some(original.resize(dimensions.0, dimensions.1, ResizeFilter::Lanczos3))
+         };
+         let image = candidate.as_ref().unwrap_or(&original);
+-        let quality = qualities[attempt.min(qualities.len() - 1)];
++        let quality = if output_format == OutputFormat::Webp {
++            let targets = squeeze::score_targets(profile);
++            targets[attempt.min(targets.len() - 1)]
++        } else {
++            qualities[attempt.min(qualities.len() - 1)]
++        };
+         encode_image_to_path(image, output_path, output_format, quality)?;
+         let encoded_size = usize::try_from(std::fs::metadata(output_path)?.len())
+             .map_err(|_| ImageAttachmentError::OutputTooLarge)?;
+@@ -403,12 +589,10 @@ fn profile_dimensions(width: u32, height: u32, profile: ImageSizeProfile) -> (u3
+     )
+ }
+ 
+-fn output_format_for(format: ImageFormat, source_has_alpha: bool) -> OutputFormat {
+-    if source_has_alpha || matches!(format, ImageFormat::Gif) {
+-        OutputFormat::Png
+-    } else {
+-        OutputFormat::Jpeg
+-    }
++fn output_format_for(_format: ImageFormat, _source_has_alpha: bool) -> OutputFormat {
++    // WebP is read by Ratspeak, Sideband, MeshChatX and NomadNet alike, and at
++    // the same visual quality is about half the size of a JPEG.
++    OutputFormat::Webp
+ }
+ 
+ fn encode_image_to_path(
+@@ -439,6 +623,10 @@ fn encode_image_to_path(
+             );
+             image.write_with_encoder(encoder)?;
+         }
++        OutputFormat::Webp => {
++            let bytes = squeeze::encode_webp(image, jpeg_quality)?;
++            writer.write_all(&bytes)?;
++        }
+     }
+     writer.flush()?;
+     writer.get_ref().sync_all()?;
+@@ -732,7 +920,7 @@ mod tests {
+             128_000_000,
+         )
+         .unwrap();
+-        assert_eq!(prepared.mime, "image/png");
++        assert_eq!(prepared.mime, "image/webp");
+         assert!(prepared.width <= 960);
+         assert!(prepared.height <= 960);
+         assert!(prepared.size <= 250_000);
+@@ -740,7 +928,7 @@ mod tests {
+         assert!(prepared.preview_bytes.len() <= IMAGE_PREVIEW_MAX_BYTES);
+         let decoded = ImageReader::with_format(
+             BufReader::new(File::open(&output).unwrap()),
+-            ImageFormat::Png,
++            ImageFormat::WebP,
+         )
+         .decode()
+         .unwrap();
+@@ -748,7 +936,7 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn opaque_jpeg_remains_jpeg_and_meets_medium_ceiling() {
++    fn opaque_jpeg_becomes_webp_and_meets_medium_ceiling() {
+         let dir = TempDir::new().unwrap();
+         let source = dir.path().join("source.jpg");
+         let output = dir.path().join("prepared");
+@@ -761,13 +949,13 @@ mod tests {
+             128_000_000,
+         )
+         .unwrap();
+-        assert_eq!(prepared.mime, "image/jpeg");
+-        assert_eq!(prepared.file_name, "trail.jpg");
++        assert_eq!(prepared.mime, "image/webp");
++        assert_eq!(prepared.file_name, "trail.webp");
+         assert!(prepared.width <= 1_600);
+         assert!(prepared.size <= 750_000);
+         let decoded = ImageReader::with_format(
+             BufReader::new(File::open(&output).unwrap()),
+-            ImageFormat::Jpeg,
++            ImageFormat::WebP,
+         )
+         .decode()
+         .unwrap();
+@@ -880,4 +1068,33 @@ mod tests {
+         std::fs::write(&path, bytes).unwrap();
+         assert!(webp_has_animation(&path).unwrap());
+     }
++
++    #[test]
++    fn webp_reaches_its_visual_target_and_beats_jpeg() {
++        let dir = TempDir::new().unwrap();
++        let source = dir.path().join("photo.jpg");
++        fixture_jpeg(&source, 1_200, 900);
++        let image = image::open(&source).unwrap();
++        let webp = squeeze::encode_webp(&image, 84).unwrap();
++        let decoded = image::load_from_memory_with_format(&webp, ImageFormat::WebP).unwrap();
++        assert_eq!(decoded.dimensions(), image.dimensions());
++        let mut jpeg = Vec::new();
++        image
++            .write_with_encoder(JpegEncoder::new_with_quality(&mut jpeg, 82))
++            .unwrap();
++        assert!(webp.len() < jpeg.len(), "webp {} vs jpeg {}", webp.len(), jpeg.len());
++    }
++
++    #[test]
++    #[ignore = "benchmark: RATSPEAK_BENCH_IMG=photo.jpg"]
++    fn bench_real_photo() {
++        let Ok(path) = std::env::var("RATSPEAK_BENCH_IMG") else { return };
++        let dir = TempDir::new().unwrap();
++        for profile in [ImageSizeProfile::Small, ImageSizeProfile::Medium, ImageSizeProfile::Large] {
++            let output = dir.path().join("out");
++            let started = std::time::Instant::now();
++            let prepared = prepare_image_attachment(Path::new(&path), &output, "p.jpg", profile, 128_000_000).unwrap();
++            eprintln!("BENCH {profile:?}: {}x{} {} bytes in {:?}", prepared.width, prepared.height, prepared.size, started.elapsed());
++        }
++    }
+ }

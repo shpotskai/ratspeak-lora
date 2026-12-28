@@ -1,0 +1,190 @@
+diff --git a/src-tauri/Cargo.lock b/src-tauri/Cargo.lock
+index 7570b8a..5a477a4 100644
+--- a/src-tauri/Cargo.lock
++++ b/src-tauri/Cargo.lock
+@@ -50,6 +50,15 @@ dependencies = [
+  "memchr",
+ ]
+ 
++[[package]]
++name = "aligned-vec"
++version = "0.6.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "dc890384c8602f339876ded803c97ad529f3842aba97f6392b3dba0dd171769b"
++dependencies = [
++ "equator",
++]
++
+ [[package]]
+ name = "alloc-no-stdlib"
+ version = "3.0.0"
+@@ -345,6 +354,19 @@ version = "1.5.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
+ 
++[[package]]
++name = "av-data"
++version = "0.4.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "fca67ba5d317924c02180c576157afd54babe48a76ebc66ce6d34bb8ba08308e"
++dependencies = [
++ "byte-slice-cast",
++ "bytes",
++ "num-derive",
++ "num-rational",
++ "num-traits",
++]
++
+ [[package]]
+ name = "base64"
+ version = "0.21.7"
+@@ -532,6 +554,12 @@ version = "3.20.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649"
+ 
++[[package]]
++name = "byte-slice-cast"
++version = "1.2.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "7575182f7272186991736b70173b0ea045398f984bf5ebbb3804736ce1330c9d"
++
+ [[package]]
+ name = "bytemuck"
+ version = "1.25.2"
+@@ -1526,6 +1554,26 @@ dependencies = [
+  "syn 2.0.119",
+ ]
+ 
++[[package]]
++name = "equator"
++version = "0.4.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4711b213838dfee0117e3be6ac926007d7f433d7bbe33595975d4190cb07e6fc"
++dependencies = [
++ "equator-macro",
++]
++
++[[package]]
++name = "equator-macro"
++version = "0.4.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "44f23cf4b44bfce11a86ace86f8a73ffdec849c9fd00a386a53d278bd9e81fb3"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn 2.0.119",
++]
++
+ [[package]]
+ name = "equivalent"
+ version = "1.0.2"
+@@ -2826,6 +2874,16 @@ dependencies = [
+  "sqlcipher-src",
+ ]
+ 
++[[package]]
++name = "libwebp-sys"
++version = "0.9.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "54cd30df7c7165ce74a456e4ca9732c603e8dc5e60784558c1c6dc047f876733"
++dependencies = [
++ "cc",
++ "glob",
++]
++
+ [[package]]
+ name = "linux-raw-sys"
+ version = "0.12.1"
+@@ -4433,11 +4491,13 @@ dependencies = [
+  "rusqlite",
+  "serde",
+  "serde_json",
++ "ssimulacra2",
+  "thiserror 2.0.21",
+  "tokio",
+  "tracing",
+  "url",
+  "uuid",
++ "webp",
+  "zeroize",
+ ]
+ 
+@@ -5483,6 +5543,18 @@ dependencies = [
+  "rsqlite-vfs",
+ ]
+ 
++[[package]]
++name = "ssimulacra2"
++version = "0.5.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "700cb4e17f98c3f36756815b18dbec2b2e3c4f5028e9cdee3e23dd8c285e736c"
++dependencies = [
++ "num-traits",
++ "thiserror 2.0.21",
++ "yuvxyb",
++ "yuvxyb-math",
++]
++
+ [[package]]
+ name = "stable_deref_trait"
+ version = "1.2.1"
+@@ -6551,6 +6623,17 @@ dependencies = [
+  "wasm-bindgen",
+ ]
+ 
++[[package]]
++name = "v_frame"
++version = "0.3.9"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "666b7727c8875d6ab5db9533418d7c764233ac9c0cff1d469aec8fa127597be2"
++dependencies = [
++ "aligned-vec",
++ "num-traits",
++ "wasm-bindgen",
++]
++
+ [[package]]
+ name = "valuable"
+ version = "0.1.1"
+@@ -6833,6 +6916,15 @@ dependencies = [
+  "system-deps",
+ ]
+ 
++[[package]]
++name = "webp"
++version = "0.3.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c071456adef4aca59bf6a583c46b90ff5eb0b4f758fc347cea81290288f37ce1"
++dependencies = [
++ "libwebp-sys",
++]
++
+ [[package]]
+ name = "webview2-com"
+ version = "0.39.1"
+@@ -7630,6 +7722,25 @@ dependencies = [
+  "synstructure",
+ ]
+ 
++[[package]]
++name = "yuvxyb"
++version = "0.4.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b06d0d0f23a00eadd02381cf0c84472295bbcd3e7e21ffd2225300c83d557867"
++dependencies = [
++ "av-data",
++ "log",
++ "num-traits",
++ "v_frame",
++ "yuvxyb-math",
++]
++
++[[package]]
++name = "yuvxyb-math"
++version = "0.1.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "00f1f60154ad4ef9871d606765c3ea037cde93bbd77536327b594de8f82df1cb"
++
+ [[package]]
+ name = "zbus"
+ version = "4.4.0"
