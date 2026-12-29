@@ -154,14 +154,6 @@ jobs:
           bash ratspeak-core/dashboard/build-css.sh
           bash Ratspeak/dashboard/build-css.sh
 
-      - name: Build Ratspeak Core (Android)
-        working-directory: ratspeak-core
-        run: |
-          android/build-android-libs.sh --release arm64-v8a
-          ./android/gradlew -p android --no-daemon :network-app:assembleRelease
-          rm -rf target
-          df -h /
-
       - name: Build Ratspeak (Android)
         working-directory: Ratspeak
         run: |
@@ -172,16 +164,34 @@ jobs:
           unset TAURI_CONFIG TAURI_DEV_HOST
           cargo tauri android build --target aarch64 --apk -- --locked
 
-      - name: Collect APKs
+      - name: Put the messenger inside Ratspeak Core
+        env:
+          TAG: ${{ needs.sources.outputs.tag }}
+        run: |
+          set -euo pipefail
+          app=$(find Ratspeak/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
+          dir=ratspeak-core/android/network-app/src/main/assets/ratspeak-lora
+          mkdir -p "$dir"
+          cp "$app" "$dir/messenger.apk"
+          printf '%s\n' "$TAG" > "$dir/build.txt"
+          ls -la "$dir"
+          rm -rf Ratspeak/target Ratspeak/src-tauri/target
+          df -h /
+
+      - name: Build Ratspeak Core (Android)
+        working-directory: ratspeak-core
+        run: |
+          android/build-android-libs.sh --release arm64-v8a
+          ./android/gradlew -p android --no-daemon :network-app:assembleRelease
+          rm -rf target
+          df -h /
+
+      - name: Collect the APK
         run: |
           set -euo pipefail
           mkdir -p out
-          find ratspeak-core/android/network-app/build/outputs/apk/release -name '*.apk' -print
-          find Ratspeak/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' -print
           core=$(find ratspeak-core/android/network-app/build/outputs/apk/release -name '*.apk' | head -1)
-          app=$(find Ratspeak/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
-          cp "$core" out/RatspeakCore-LoRa-android-arm64.apk
-          cp "$app" out/Ratspeak-LoRa-android-arm64.apk
+          cp "$core" out/RatspeakLoRa-android-arm64.apk
           (cd out && sha256sum -- *.apk > checksums-android.txt)
 
       - uses: actions/upload-artifact@v4
@@ -400,7 +410,7 @@ jobs:
           {
             echo "Ratspeak LoRa — сборка $TAG на основе Ratspeak 2.0.3 / Ratspeak Core 1.0.3."
             echo
-            echo "Android: поставь **оба** APK (Core и Ratspeak). Windows: один файл \`RatspeakLoRa-windows-x64-setup.exe\` ставит Ratspeak Core и Ratspeak."
+            echo "Телефон: \`RatspeakLoRa-android-arm64.apk\` — открой Ratspeak Core, он предложит установить Ratspeak. Windows: один файл \`RatspeakLoRa-windows-x64-setup.exe\` ставит Ratspeak Core и Ratspeak."
             echo
             echo "Android: ${{ needs.android.result }}, Windows: ${{ needs.windows-bundle.result }}"
           } > notes.md
