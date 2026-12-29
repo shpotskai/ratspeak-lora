@@ -154,6 +154,14 @@ jobs:
           bash ratspeak-core/dashboard/build-css.sh
           bash Ratspeak/dashboard/build-css.sh
 
+      - name: Build Ratspeak Core (Android)
+        working-directory: ratspeak-core
+        run: |
+          android/build-android-libs.sh --release arm64-v8a
+          ./android/gradlew -p android --no-daemon :network-app:assembleRelease
+          rm -rf target
+          df -h /
+
       - name: Build Ratspeak (Android)
         working-directory: Ratspeak
         run: |
@@ -164,39 +172,100 @@ jobs:
           unset TAURI_CONFIG TAURI_DEV_HOST
           cargo tauri android build --target aarch64 --apk -- --locked
 
-      - name: Put the messenger inside Ratspeak Core
-        env:
-          TAG: ${{ needs.sources.outputs.tag }}
-        run: |
-          set -euo pipefail
-          app=$(find Ratspeak/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
-          dir=ratspeak-core/android/network-app/src/main/assets/ratspeak-lora
-          mkdir -p "$dir"
-          cp "$app" "$dir/messenger.apk"
-          printf '%s\n' "$TAG" > "$dir/build.txt"
-          ls -la "$dir"
-          rm -rf Ratspeak/target Ratspeak/src-tauri/target
-          df -h /
-
-      - name: Build Ratspeak Core (Android)
-        working-directory: ratspeak-core
-        run: |
-          android/build-android-libs.sh --release arm64-v8a
-          ./android/gradlew -p android --no-daemon :network-app:assembleRelease
-          rm -rf target
-          df -h /
-
-      - name: Collect the APK
+      - name: Collect APKs
         run: |
           set -euo pipefail
           mkdir -p out
+          find ratspeak-core/android/network-app/build/outputs/apk/release -name '*.apk' -print
+          find Ratspeak/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' -print
           core=$(find ratspeak-core/android/network-app/build/outputs/apk/release -name '*.apk' | head -1)
-          cp "$core" out/RatspeakLoRa-android-arm64.apk
+          app=$(find Ratspeak/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
+          cp "$core" out/RatspeakCore-LoRa-android-arm64.apk
+          cp "$app" out/Ratspeak-LoRa-android-arm64.apk
           (cd out && sha256sum -- *.apk > checksums-android.txt)
 
       - uses: actions/upload-artifact@v4
         with:
           name: android
+          path: out/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows (Core)
+    needs: sources
+    runs-on: windows-latest
+    timeout-minutes: 200
+    steps:
+      - name: Preserve source bytes
+        shell: bash
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with: { path: lora }
+      - uses: actions/checkout@v4
+        with: { repository: ratspeak/rsReticulum, ref: "${{ needs.sources.outputs.rsreticulum }}", path: rsReticulum }
+      - uses: actions/checkout@v4
+        with: { repository: ratspeak/rsLXMF, ref: "${{ needs.sources.outputs.rslxmf }}", path: rsLXMF }
+      - uses: actions/checkout@v4
+        with: { repository: ratspeak/rsLXST, ref: "${{ needs.sources.outputs.rslxst }}", path: rsLXST }
+      - uses: actions/checkout@v4
+        with: { repository: ratspeak/lrgp-rs, ref: "${{ needs.sources.outputs.lrgp }}", path: lrgp-rs }
+      - uses: actions/checkout@v4
+        with: { repository: ratspeak/ratspeak-core, ref: "${{ needs.sources.outputs.core }}", path: ratspeak-core }
+
+      - name: Apply patch
+        shell: bash
+        run: |
+          git -C ratspeak-core apply --whitespace=nowarn "$GITHUB_WORKSPACE/lora/patches/ratspeak-core.patch"
+          mkdir -p ratspeak-core/crates/ratspeak-runtime/assets/lyra
+          cp lora/assets/lyra/*.lyrb lora/assets/lyra/rvq.bin ratspeak-core/crates/ratspeak-runtime/assets/lyra/
+
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: "${{ env.RUST_TOOLCHAIN }}" }
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows
+          workspaces: |
+            ratspeak-core
+            ratspeak-core/src-tauri
+
+      - name: Install Tauri CLI
+        shell: bash
+        working-directory: ratspeak-core
+        run: bash scripts/release/install-tauri-cli.sh "$TAURI_CLI"
+
+      - name: Build CSS
+        shell: bash
+        run: bash ratspeak-core/dashboard/build-css.sh
+
+      - name: Put Git's bash first for Tauri's build hooks
+        shell: bash
+        run: printf '%s\n' 'C:\Program Files\Git\bin' >> "$GITHUB_PATH"
+
+      - name: Build the installer
+        shell: bash
+        working-directory: ratspeak-core/src-tauri
+        run: |
+          unset TAURI_CONFIG TAURI_DEV_HOST
+          work="$(cygpath -u "$RUNNER_TEMP")/installer"
+          mkdir -p "$work"
+          node ../scripts/release/licence-text.mjs .. "$work/licence.txt"
+          printf '{"bundle":{"licenseFile":"%s"}}' "$(cygpath -m "$work/licence.txt")" > "$work/licence.json"
+          cargo tauri build --bundles nsis --config "$work/licence.json" -- --locked
+
+      - name: Collect the installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          exe=$(find ratspeak-core/src-tauri/target/release/bundle/nsis -maxdepth 1 -name '*.exe' | head -1)
+          cp "$exe" out/RatspeakCore-LoRa-windows-x64-setup.exe
+          (cd out && sha256sum -- *.exe > checksums-windows.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
           path: out/*
           if-no-files-found: error
 
@@ -249,11 +318,7 @@ jobs:
 
       - name: Build CSS
         shell: bash
-        run: |
-          bash Ratspeak/dashboard/build-css.sh
-          bash ratspeak-core/dashboard/build-css.sh
-          # One app: Ratspeak Core's screens inside Ratspeak's window.
-          python lora/core-ui/embed.py ratspeak-core Ratspeak
+        run: bash Ratspeak/dashboard/build-css.sh
 
       - name: Put Git's bash first for Tauri's build hooks
         shell: bash
@@ -285,44 +350,15 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  windows-bundle:
-    name: Windows (one installer)
-    needs: [sources, windows-app]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: windows-app, path: app }
-      - name: Build the installer
-        env:
-          TAG: ${{ needs.sources.outputs.tag }}
-        run: |
-          set -euo pipefail
-          sudo apt-get update -q && sudo apt-get install -y -q nsis
-          cp app/Ratspeak-LoRa-windows-x64-setup.exe windows/app-setup.exe
-          (cd windows && makensis -V2 "-DVERSION=$TAG" bundle.nsi)
-          mkdir -p out
-          cp windows/RatspeakLoRa-windows-x64-setup.exe out/
-          (cd out && sha256sum -- *.exe > checksums-windows.txt)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-bundle
-          path: out/*
-          if-no-files-found: error
-
   release:
     name: Publish release
-    needs: [sources, android, windows-bundle]
-    if: ${{ always() && needs.sources.result == 'success' && (needs.android.result == 'success' || needs.windows-bundle.result == 'success') }}
+    needs: [sources, android, windows, windows-app]
+    if: ${{ always() && needs.sources.result == 'success' && (needs.android.result == 'success' || needs.windows.result == 'success' || needs.windows-app.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        if: ${{ needs.android.result == 'success' }}
-        with: { name: android, path: dist }
-      - uses: actions/download-artifact@v4
-        if: ${{ needs.windows-bundle.result == 'success' }}
-        with: { name: windows-bundle, path: dist }
+        with: { path: dist, merge-multiple: true }
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -332,8 +368,8 @@ jobs:
           {
             echo "Ratspeak LoRa — сборка $TAG на основе Ratspeak 2.0.3 / Ratspeak Core 1.0.3."
             echo
-            echo "Телефон: \`RatspeakLoRa-android-arm64.apk\` — открой Ratspeak Core, он сам предложит установить мессенджер. Ноутбук: \`RatspeakLoRa-windows-x64-setup.exe\` ставит Core и мессенджер сразу."
+            echo "Android: поставь **оба** APK (Core и Ratspeak). Windows: поставь **оба** установщика (Core и Ratspeak) из этого релиза."
             echo
-            echo "Android: ${{ needs.android.result }}, Windows: ${{ needs.windows-bundle.result }}"
+            echo "Android: ${{ needs.android.result }}, Windows Core: ${{ needs.windows.result }}, Windows Ratspeak: ${{ needs.windows-app.result }}"
           } > notes.md
           gh release create "$TAG" dist/* --title "Ratspeak LoRa $TAG" --notes-file notes.md --target "$GITHUB_SHA"
