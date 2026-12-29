@@ -1276,3 +1276,1018 @@ index 663ce4b..d6df228 100644
 +        assert!(voice_memo_waveform(&draft.data, MemoFormat::Opus).is_ok());
 +    }
  }
+diff --git a/crates/ratspeak-runtime/src/voice_memo/lyra.rs b/crates/ratspeak-runtime/src/voice_memo/lyra.rs
+new file mode 100644
+index 0000000..8705a0c
+--- /dev/null
++++ b/crates/ratspeak-runtime/src/voice_memo/lyra.rs
+@@ -0,0 +1,267 @@
++//! ratspeak-lora: voice messages in Lyra V2 at 3.2 kbit/s.
++//!
++//! Sent only to peers whose announce carries the `ratspeak.lyra` capability
++//! (this build); everyone else still gets Opus. The LXMF audio mode is
++//! `AM_CUSTOM` (0xFF) and the bytes carry their own header, so a stock client
++//! never mistakes them for another format.
++//!
++//! Container: `b"LYRA"`, version 1, quantizer count, then 8-byte packets of
++//! 20 ms each (16 kHz audio). The recorder captures like the Opus recorder
++//! (24 kHz, 60 ms frames) and resamples to 16 kHz.
++use super::lyra_engine::{self as engine, Decoder, Encoder};
++use super::{VoiceMemoMetadata, VoiceMemoResult};
++use lxst_core::RawAudioFrame;
++
++pub const MODE: u8 = 0xFF;
++pub const FILENAME: &str = "Voice message.lyra";
++pub const MIME: &str = "application/x-lyra";
++pub const SAMPLE_RATE: u32 = 16_000;
++/// One recorder frame (as captured), for durations and the level meter.
++pub const FRAME_MS: u32 = 60;
++pub const PACKET_MS: u32 = 20;
++const QUANTIZERS: usize = 16; // 3.2 kbit/s
++const PACKET_BYTES: usize = engine::frame_bytes(QUANTIZERS);
++const HEADER: &[u8; 4] = b"LYRA";
++const HEADER_BYTES: usize = 6;
++const CAPTURE_RATE: usize = 24_000;
++/// Five minutes, as for Opus.
++const MAX_PACKETS: usize = 5 * 60 * 1000 / PACKET_MS as usize;
++
++pub fn header() -> Vec<u8> {
++    let mut h = HEADER.to_vec();
++    h.push(1);
++    h.push(QUANTIZERS as u8);
++    h
++}
++
++fn packets(data: &[u8]) -> VoiceMemoResult<&[u8]> {
++    if data.len() < HEADER_BYTES || &data[..4] != HEADER || data[4] != 1 || data[5] as usize != QUANTIZERS {
++        return Err("Not a Lyra voice message".into());
++    }
++    let body = &data[HEADER_BYTES..];
++    if body.is_empty() || !body.len().is_multiple_of(PACKET_BYTES) || body.len() / PACKET_BYTES > MAX_PACKETS {
++        return Err("Lyra voice message is empty, incomplete, or too long".into());
++    }
++    Ok(body)
++}
++
++pub fn inspect(data: &[u8]) -> VoiceMemoResult<VoiceMemoMetadata> {
++    let body = packets(data)?;
++    Ok(VoiceMemoMetadata {
++        duration_ms: (body.len() / PACKET_BYTES) as u32 * PACKET_MS,
++        waveform: Vec::new(),
++    })
++}
++
++pub fn sample_count(data: &[u8]) -> VoiceMemoResult<usize> {
++    Ok(packets(data)?.len() / PACKET_BYTES * engine::FRAME_SAMPLES)
++}
++
++// ------------------------------------------------------------------ resampler
++
++/// 24 kHz -> 16 kHz (2:3) windowed-sinc resampler, streaming.
++struct Resampler {
++    input: Vec<f32>,
++    /// Absolute index of `input[0]`.
++    base: usize,
++    /// Next output sample (at 16 kHz).
++    next: usize,
++    kernel: [Vec<f32>; 2],
++}
++
++const HALF_TAPS: usize = 16;
++
++impl Resampler {
++    fn new() -> Self {
++        // Output n sits at input position 1.5 n: phase 0 (integer) or 0.5.
++        let cutoff = 7_200.0 / CAPTURE_RATE as f32; // below the 8 kHz Nyquist of 16 kHz
++        let make = |frac: f32| -> Vec<f32> {
++            let mut k: Vec<f32> = (0..2 * HALF_TAPS)
++                .map(|i| {
++                    let t = i as f32 - (HALF_TAPS as f32 - 1.0) - frac;
++                    let x = 2.0 * cutoff * t;
++                    let sinc = if x.abs() < 1e-6 { 1.0 } else { (std::f32::consts::PI * x).sin() / (std::f32::consts::PI * x) };
++                    let w = 0.42
++                        + 0.5 * (std::f32::consts::PI * t / HALF_TAPS as f32).cos()
++                        + 0.08 * (2.0 * std::f32::consts::PI * t / HALF_TAPS as f32).cos();
++                    2.0 * cutoff * sinc * w.max(0.0)
++                })
++                .collect();
++            let sum: f32 = k.iter().sum();
++            k.iter_mut().for_each(|v| *v /= sum);
++            k
++        };
++        Self { input: Vec::new(), base: 0, next: 0, kernel: [make(0.0), make(0.5)] }
++    }
++
++    fn push(&mut self, samples: &[f32], out: &mut Vec<f32>) {
++        self.input.extend_from_slice(samples);
++        loop {
++            let pos2 = self.next * 3; // twice the input position
++            let centre = pos2 / 2;
++            let phase = pos2 % 2;
++            let last_needed = centre + HALF_TAPS;
++            if last_needed >= self.base + self.input.len() {
++                break;
++            }
++            let first = (centre + 1).saturating_sub(HALF_TAPS);
++            let k = &self.kernel[phase];
++            let mut acc = 0f32;
++            for (i, tap) in k.iter().enumerate() {
++                let idx = (first + i) as isize - self.base as isize;
++                if idx >= 0 {
++                    acc += self.input[idx as usize] * tap;
++                }
++            }
++            out.push(acc);
++            self.next += 1;
++        }
++        // Drop input that no future output needs.
++        let keep_from = (self.next * 3 / 2 + 1).saturating_sub(HALF_TAPS);
++        if keep_from > self.base {
++            let drop = (keep_from - self.base).min(self.input.len());
++            self.input.drain(..drop);
++            self.base += drop;
++        }
++    }
++}
++
++// ------------------------------------------------------------------ recorder
++
++pub struct Recorder {
++    encoder: Encoder,
++    resampler: Resampler,
++    pending: Vec<f32>,
++}
++
++impl Recorder {
++    pub fn new() -> VoiceMemoResult<Self> {
++        Ok(Self {
++            encoder: Encoder::new(QUANTIZERS).map_err(|e| e.to_string())?,
++            resampler: Resampler::new(),
++            pending: Vec::new(),
++        })
++    }
++
++    /// One captured 24 kHz frame in, the packets it completes out (non-empty
++    /// once the resampler has filled).
++    pub fn encode(&mut self, frame: &RawAudioFrame) -> VoiceMemoResult<Vec<u8>> {
++        if frame.channels != 1 || frame.samples.iter().any(|v| !v.is_finite()) {
++            return Err("Lyra recorder received an invalid audio frame".into());
++        }
++        let mut resampled = Vec::with_capacity(frame.samples.len());
++        self.resampler.push(&frame.samples, &mut resampled);
++        self.pending.extend(resampled.iter().map(|v| v.clamp(-1.0, 1.0)));
++        let mut out = Vec::new();
++        while self.pending.len() >= engine::FRAME_SAMPLES {
++            let chunk: Vec<f32> = self.pending.drain(..engine::FRAME_SAMPLES).collect();
++            out.extend(self.encoder.encode(&chunk).map_err(|e| e.to_string())?);
++        }
++        if out.is_empty() {
++            // The first frame only fills the resampler: send one quiet packet so
++            // every recorder frame has data and the timing stays exact.
++            out.extend(self.encoder.encode(&[0.0; engine::FRAME_SAMPLES]).map_err(|e| e.to_string())?);
++        }
++        Ok(out)
++    }
++}
++
++pub fn finish(frames: &[Vec<u8>]) -> VoiceMemoResult<Vec<u8>> {
++    let mut data = header();
++    for f in frames {
++        if f.is_empty() || !f.len().is_multiple_of(PACKET_BYTES) {
++            return Err("Lyra recording is incomplete".into());
++        }
++        data.extend_from_slice(f);
++    }
++    packets(&data)?;
++    Ok(data)
++}
++
++// ------------------------------------------------------------------ playback
++
++pub struct Source {
++    decoder: Decoder,
++    bytes: Vec<u8>,
++    offset: usize,
++    discard_samples: usize,
++}
++
++impl Source {
++    pub fn new(bytes: Vec<u8>, position_ms: u32) -> VoiceMemoResult<Self> {
++        let metadata = inspect(&bytes)?;
++        Ok(Self {
++            decoder: Decoder::new(QUANTIZERS).map_err(|e| e.to_string())?,
++            offset: HEADER_BYTES,
++            bytes,
++            discard_samples: position_ms.min(metadata.duration_ms) as usize * (SAMPLE_RATE as usize / 1000),
++        })
++    }
++
++    pub fn next_decoded(&mut self) -> VoiceMemoResult<Option<RawAudioFrame>> {
++        while self.offset < self.bytes.len() {
++            let packet = &self.bytes[self.offset..self.offset + PACKET_BYTES];
++            // Decoding is sequential even when seeking: the decoder has memory.
++            let pcm = self.decoder.decode(packet).map_err(|e| e.to_string())?;
++            self.offset += PACKET_BYTES;
++            let discard = self.discard_samples.min(pcm.len());
++            self.discard_samples -= discard;
++            if discard == pcm.len() {
++                continue;
++            }
++            let samples: Vec<f32> = pcm[discard..].iter().map(|v| v.clamp(-1.0, 1.0)).collect();
++            return RawAudioFrame::new(1, samples).map(Some).map_err(|e| e.to_string());
++        }
++        Ok(None)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn tone(n: usize, offset: usize) -> Vec<f32> {
++        (0..n)
++            .map(|i| {
++                let t = (offset + i) as f32 / CAPTURE_RATE as f32;
++                0.3 * (2.0 * std::f32::consts::PI * 220.0 * t).sin() * (1.0 + (7.0 * t).sin()) * 0.5
++            })
++            .collect()
++    }
++
++    #[test]
++    fn resampler_keeps_the_rate_and_a_low_tone() {
++        let mut r = Resampler::new();
++        let mut out = Vec::new();
++        for f in 0..20 {
++            r.push(&tone(1_440, f * 1_440), &mut out);
++        }
++        // 20 x 60 ms of 24 kHz -> about 19 200 samples at 16 kHz, less the filter delay.
++        assert!(out.len() > 19_100 && out.len() <= 19_200, "{}", out.len());
++        let peak = out[2_000..].iter().fold(0f32, |m, v| m.max(v.abs()));
++        assert!(peak > 0.2 && peak < 0.35, "{peak}");
++    }
++
++    #[test]
++    fn records_and_plays_back() {
++        let mut rec = Recorder::new().unwrap();
++        let mut frames = Vec::new();
++        for f in 0..50 {
++            let frame = RawAudioFrame::new(1, tone(1_440, f * 1_440)).unwrap();
++            frames.push(rec.encode(&frame).unwrap());
++        }
++        let data = finish(&frames).unwrap();
++        let meta = inspect(&data).unwrap();
++        // 3 s of audio in about 3 s of packets, at 3.2 kbit/s
++        assert!((2_900..=3_020).contains(&meta.duration_ms), "{}", meta.duration_ms);
++        assert!(data.len() < 1_300, "{} bytes", data.len());
++        let mut src = Source::new(data.clone(), 0).unwrap();
++        let mut n = 0;
++        while let Some(f) = src.next_decoded().unwrap() {
++            n += f.samples.len();
++        }
++        assert_eq!(n, sample_count(&data).unwrap());
++        assert!(inspect(b"LYRA").is_err());
++        assert!(inspect(&data[..data.len() - 3]).is_err());
++    }
++}
+diff --git a/crates/ratspeak-runtime/src/voice_memo/lyra_engine.rs b/crates/ratspeak-runtime/src/voice_memo/lyra_engine.rs
+new file mode 100644
+index 0000000..eb13ae4
+--- /dev/null
++++ b/crates/ratspeak-runtime/src/voice_memo/lyra_engine.rs
+@@ -0,0 +1,736 @@
++#![allow(dead_code)]
++//! ratspeak-lora: a small, dependency-free runner for Google's Lyra V2 speech codec models
++//! (SoundStream encoder, residual vector quantizer and LyraGAN decoder).
++//!
++//! The TFLite models are converted offline (tools/lyrac.py) into a compact op
++//! list ("LYRB"). Int8 tensors are kept as `f32` values snapped to their
++//! quantization grid, so the arithmetic follows the int8 model closely without
++//! any TFLite runtime. Both ends of a conversation run this same code.
++//!
++//! Audio: 16 kHz mono, frames of 320 samples (20 ms). At 3.2 kbps each frame
++//! is 16 quantizers x 4 bits = 64 bits = 8 bytes.
++
++use std::fmt;
++
++pub const SAMPLE_RATE: u32 = 16_000;
++pub const FRAME_SAMPLES: usize = 320;
++const NUM_FEATURES: usize = 64;
++const BITS_PER_QUANTIZER: usize = 4;
++const CODEBOOK_SIZE: usize = 16;
++const MAX_QUANTIZERS: usize = 46;
++
++#[derive(Debug)]
++pub struct LyraError(String);
++
++impl fmt::Display for LyraError {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        write!(f, "lyra: {}", self.0)
++    }
++}
++
++impl std::error::Error for LyraError {}
++
++fn err<T>(msg: impl Into<String>) -> Result<T, LyraError> {
++    Err(LyraError(msg.into()))
++}
++
++// ------------------------------------------------------------------ model file
++
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++enum DType {
++    F32,
++    I32,
++    I8,
++    Other,
++}
++
++#[derive(Clone, Debug)]
++struct TensorInfo {
++    dtype: DType,
++    shape: Vec<usize>,
++    scale: f32,
++    zero_point: i32,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum OpKind {
++    Reshape,
++    ReadVariable,
++    AssignVariable,
++    Concatenation,
++    StridedSlice,
++    Conv2d,
++    DepthwiseConv2d,
++    TransposeConv,
++    LeakyRelu,
++    Add,
++    Sub,
++    Quantize,
++    Dequantize,
++    Split,
++}
++
++impl OpKind {
++    fn from_id(id: u8) -> Result<Self, LyraError> {
++        use OpKind::*;
++        Ok(match id {
++            0 => Reshape,
++            1 => ReadVariable,
++            2 => AssignVariable,
++            3 => Concatenation,
++            4 => StridedSlice,
++            5 => Conv2d,
++            6 => DepthwiseConv2d,
++            7 => TransposeConv,
++            8 => LeakyRelu,
++            9 => Add,
++            10 => Sub,
++            11 => Quantize,
++            12 => Dequantize,
++            13 => Split,
++            _ => return err(format!("unknown op {id}")),
++        })
++    }
++}
++
++#[derive(Clone, Debug)]
++struct Op {
++    kind: OpKind,
++    ins: Vec<i32>,
++    outs: Vec<i32>,
++    params: Vec<i32>,
++}
++
++struct Reader<'a> {
++    data: &'a [u8],
++    pos: usize,
++}
++
++impl<'a> Reader<'a> {
++    fn take(&mut self, n: usize) -> Result<&'a [u8], LyraError> {
++        if self.pos + n > self.data.len() {
++            return err("model file is truncated");
++        }
++        let s = &self.data[self.pos..self.pos + n];
++        self.pos += n;
++        Ok(s)
++    }
++    fn u8(&mut self) -> Result<u8, LyraError> {
++        Ok(self.take(1)?[0])
++    }
++    fn u32(&mut self) -> Result<u32, LyraError> {
++        Ok(u32::from_le_bytes(self.take(4)?.try_into().unwrap()))
++    }
++    fn i32(&mut self) -> Result<i32, LyraError> {
++        Ok(i32::from_le_bytes(self.take(4)?.try_into().unwrap()))
++    }
++    fn f32(&mut self) -> Result<f32, LyraError> {
++        Ok(f32::from_le_bytes(self.take(4)?.try_into().unwrap()))
++    }
++    fn f32s(&mut self, n: usize) -> Result<Vec<f32>, LyraError> {
++        let raw = self.take(n * 4)?;
++        Ok(raw
++            .chunks_exact(4)
++            .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
++            .collect())
++    }
++}
++
++/// A converted model: tensors, constants, variable initial values and ops.
++struct Model {
++    tensors: Vec<TensorInfo>,
++    consts: Vec<Option<Vec<f32>>>,
++    var_init: Vec<Vec<f32>>,
++    input: usize,
++    output: usize,
++    ops: Vec<Op>,
++}
++
++impl Model {
++    fn parse(data: &[u8]) -> Result<Self, LyraError> {
++        let mut r = Reader { data, pos: 0 };
++        if r.take(4)? != b"LYRB" || r.u32()? != 1 {
++            return err("not a LYRB v1 model");
++        }
++        let n = r.u32()? as usize;
++        let mut tensors = Vec::with_capacity(n);
++        let mut consts = Vec::with_capacity(n);
++        for _ in 0..n {
++            let dtype = match r.u8()? {
++                0 => DType::F32,
++                1 => DType::I32,
++                2 => DType::I8,
++                _ => DType::Other,
++            };
++            let ndim = r.u8()? as usize;
++            let mut shape = Vec::with_capacity(ndim);
++            for _ in 0..ndim {
++                shape.push(r.u32()? as usize);
++            }
++            let scale = r.f32()?;
++            let zero_point = r.i32()?;
++            let c = if r.u8()? == 1 {
++                let count = r.u32()? as usize;
++                Some(r.f32s(count)?)
++            } else {
++                None
++            };
++            tensors.push(TensorInfo { dtype, shape, scale, zero_point });
++            consts.push(c);
++        }
++        let nvars = r.u32()? as usize;
++        let mut var_init = Vec::with_capacity(nvars);
++        for _ in 0..nvars {
++            let count = r.u32()? as usize;
++            let ndim = r.u32()? as usize;
++            for _ in 0..ndim {
++                r.u32()?;
++            }
++            var_init.push(r.f32s(count)?);
++        }
++        let input = r.u32()? as usize;
++        let output = r.u32()? as usize;
++        let nops = r.u32()? as usize;
++        let mut ops = Vec::with_capacity(nops);
++        for _ in 0..nops {
++            let kind = OpKind::from_id(r.u8()?)?;
++            let nin = r.u8()? as usize;
++            let ins = (0..nin).map(|_| r.i32()).collect::<Result<Vec<_>, _>>()?;
++            let nout = r.u8()? as usize;
++            let outs = (0..nout).map(|_| r.i32()).collect::<Result<Vec<_>, _>>()?;
++            let np = r.u32()? as usize;
++            let params = (0..np).map(|_| r.i32()).collect::<Result<Vec<_>, _>>()?;
++            ops.push(Op { kind, ins, outs, params });
++        }
++        Ok(Self { tensors, consts, var_init, input, output, ops })
++    }
++}
++
++// ------------------------------------------------------------------ runner
++
++/// One streaming instance of a model (its own variable state).
++struct Runner {
++    model: std::sync::Arc<Model>,
++    vars: Vec<Vec<f32>>,
++    vals: Vec<Option<Vec<f32>>>,
++}
++
++fn snap_value(t: &TensorInfo, v: f32) -> f32 {
++    if t.dtype != DType::I8 || t.scale <= 0.0 {
++        return v;
++    }
++    let x = v / t.scale;
++    let q = (x.signum() * (x.abs() + 0.5).floor() + t.zero_point as f32).clamp(-128.0, 127.0);
++    (q - t.zero_point as f32) * t.scale
++}
++
++fn activation(v: &mut [f32], act: i32) {
++    match act {
++        1 => v.iter_mut().for_each(|x| *x = x.max(0.0)),
++        2 => v.iter_mut().for_each(|x| *x = x.clamp(-1.0, 1.0)),
++        3 => v.iter_mut().for_each(|x| *x = x.clamp(0.0, 6.0)),
++        _ => {}
++    }
++}
++
++/// Dot product with 8 independent sums, so the compiler can use SIMD.
++#[inline]
++fn dot(a: &[f32], b: &[f32]) -> f32 {
++    let n = a.len().min(b.len());
++    let (a, b) = (&a[..n], &b[..n]);
++    let mut acc = [0f32; 8];
++    let chunks = n / 8;
++    for c in 0..chunks {
++        let (x, y) = (&a[c * 8..c * 8 + 8], &b[c * 8..c * 8 + 8]);
++        for k in 0..8 {
++            acc[k] += x[k] * y[k];
++        }
++    }
++    let mut s = (acc[0] + acc[4]) + (acc[1] + acc[5]) + ((acc[2] + acc[6]) + (acc[3] + acc[7]));
++    for k in chunks * 8..n {
++        s += a[k] * b[k];
++    }
++    s
++}
++
++fn numel(shape: &[usize]) -> usize {
++    shape.iter().product::<usize>().max(1)
++}
++
++/// The four dimensions of an NHWC tensor (lower ranks padded at the front).
++fn dims4(shape: &[usize]) -> [usize; 4] {
++    let mut d = [1usize; 4];
++    let off = 4 - shape.len().min(4);
++    for (i, s) in shape.iter().enumerate().take(4) {
++        d[off + i] = *s;
++    }
++    d
++}
++
++fn same_pad(n_in: usize, k: usize, s: usize, d: usize, n_out: usize) -> usize {
++    let eff = (k - 1) * d + 1;
++    let total = ((n_out - 1) * s + eff).saturating_sub(n_in);
++    total / 2
++}
++
++impl Runner {
++    fn new(model: std::sync::Arc<Model>) -> Self {
++        let vars = model.var_init.clone();
++        let vals = vec![None; model.tensors.len()];
++        Self { model, vars, vals }
++    }
++
++    fn get(&self, t: i32) -> &[f32] {
++        let t = t as usize;
++        if let Some(c) = &self.model.consts[t] {
++            return c;
++        }
++        self.vals[t].as_deref().expect("tensor computed before use")
++    }
++
++    fn shape(&self, t: i32) -> &[usize] {
++        &self.model.tensors[t as usize].shape
++    }
++
++    fn set(&mut self, t: i32, mut v: Vec<f32>) {
++        let info = &self.model.tensors[t as usize];
++        if info.dtype == DType::I8 && info.scale > 0.0 {
++            for x in v.iter_mut() {
++                *x = snap_value(info, *x);
++            }
++        }
++        self.vals[t as usize] = Some(v);
++    }
++
++    fn run(&mut self, input: &[f32]) -> Result<Vec<f32>, LyraError> {
++        let model = self.model.clone();
++        if input.len() != numel(&model.tensors[model.input].shape) {
++            return err("wrong input size");
++        }
++        self.vals[model.input] = Some(input.to_vec());
++        for op in &model.ops {
++            self.step(op)?;
++        }
++        Ok(self.vals[model.output].clone().unwrap_or_default())
++    }
++
++    fn step(&mut self, op: &Op) -> Result<(), LyraError> {
++        use OpKind::*;
++        let p = &op.params;
++        match op.kind {
++            Reshape | Quantize | Dequantize => {
++                let v = self.get(op.ins[0]).to_vec();
++                self.set(op.outs[0], v);
++            }
++            ReadVariable => {
++                let v = self.vars[op.ins[0] as usize].clone();
++                self.set(op.outs[0], v);
++            }
++            AssignVariable => {
++                let v = self.get(op.ins[1]).to_vec();
++                self.vars[op.ins[0] as usize] = v;
++            }
++            Concatenation => {
++                let out_shape = self.shape(op.outs[0]).to_vec();
++                let rank = out_shape.len() as i32;
++                let axis = if p[0] < 0 { p[0] + rank } else { p[0] } as usize;
++                let outer: usize = out_shape[..axis].iter().product();
++                let inner: usize = out_shape[axis + 1..].iter().product();
++                let mut out = Vec::with_capacity(numel(&out_shape));
++                for o in 0..outer {
++                    for &t in &op.ins {
++                        let s = self.shape(t)[axis] * inner;
++                        let src = self.get(t);
++                        out.extend_from_slice(&src[o * s..(o + 1) * s]);
++                    }
++                }
++                activation(&mut out, p[1]);
++                self.set(op.outs[0], out);
++            }
++            StridedSlice => {
++                let in_shape = dims4(self.shape(op.ins[0]));
++                let rank = self.shape(op.ins[0]).len();
++                let off = 4 - rank;
++                let (b, e, s) = (self.get(op.ins[1]).to_vec(), self.get(op.ins[2]).to_vec(), self.get(op.ins[3]).to_vec());
++                let mut begin = [0i64; 4];
++                let mut stride = [1i64; 4];
++                let mut count = [1usize; 4];
++                for ax in 0..4 {
++                    if ax < off {
++                        continue;
++                    }
++                    let a = ax - off;
++                    let n = in_shape[ax] as i64;
++                    let st = s[a] as i64;
++                    let norm = |v: i64| if v < 0 { v + n } else { v };
++                    let mut bb = if p[0] >> a & 1 == 1 { if st > 0 { 0 } else { n - 1 } } else { norm(b[a] as i64) };
++                    let mut ee = if p[1] >> a & 1 == 1 { if st > 0 { n } else { -1 } } else { norm(e[a] as i64) };
++                    if st > 0 {
++                        bb = bb.clamp(0, n);
++                        ee = ee.clamp(0, n);
++                    } else {
++                        bb = bb.clamp(-1, n - 1);
++                        ee = ee.clamp(-1, n - 1);
++                    }
++                    let c = if st > 0 { (ee - bb + st - 1) / st } else { (bb - ee - st - 1) / (-st) };
++                    begin[ax] = bb;
++                    stride[ax] = st;
++                    count[ax] = c.max(0) as usize;
++                }
++                let src = self.get(op.ins[0]);
++                let idx = |i: [i64; 4]| -> usize {
++                    (((i[0] as usize * in_shape[1] + i[1] as usize) * in_shape[2] + i[2] as usize) * in_shape[3]) + i[3] as usize
++                };
++                let mut out = Vec::with_capacity(count.iter().product());
++                for a in 0..count[0] {
++                    for bq in 0..count[1] {
++                        for c in 0..count[2] {
++                            for d in 0..count[3] {
++                                let pos = [
++                                    begin[0] + a as i64 * stride[0],
++                                    begin[1] + bq as i64 * stride[1],
++                                    begin[2] + c as i64 * stride[2],
++                                    begin[3] + d as i64 * stride[3],
++                                ];
++                                out.push(src[idx(pos)]);
++                            }
++                        }
++                    }
++                }
++                self.set(op.outs[0], out);
++            }
++            Conv2d | DepthwiseConv2d => {
++                let out = self.conv(op, op.kind == DepthwiseConv2d);
++                self.set(op.outs[0], out);
++            }
++            TransposeConv => {
++                let out = self.tconv(op);
++                self.set(op.outs[0], out);
++            }
++            LeakyRelu => {
++                let alpha = f32::from_bits(p[0] as u32);
++                let v: Vec<f32> = self.get(op.ins[0]).iter().map(|&x| if x >= 0.0 { x } else { x * alpha }).collect();
++                self.set(op.outs[0], v);
++            }
++            Add | Sub => {
++                let sub = op.kind == Sub;
++                let out_shape = dims4(self.shape(op.outs[0]));
++                let sa = dims4(self.shape(op.ins[0]));
++                let sb = dims4(self.shape(op.ins[1]));
++                let a = self.get(op.ins[0]);
++                let b = self.get(op.ins[1]);
++                let at = |s: &[usize; 4], i: [usize; 4]| -> usize {
++                    let j: Vec<usize> = (0..4).map(|k| if s[k] == 1 { 0 } else { i[k] }).collect();
++                    ((j[0] * s[1] + j[1]) * s[2] + j[2]) * s[3] + j[3]
++                };
++                let mut out = Vec::with_capacity(out_shape.iter().product());
++                for i0 in 0..out_shape[0] {
++                    for i1 in 0..out_shape[1] {
++                        for i2 in 0..out_shape[2] {
++                            for i3 in 0..out_shape[3] {
++                                let i = [i0, i1, i2, i3];
++                                let x = a[at(&sa, i)];
++                                let y = b[at(&sb, i)];
++                                out.push(if sub { x - y } else { x + y });
++                            }
++                        }
++                    }
++                }
++                activation(&mut out, p[0]);
++                self.set(op.outs[0], out);
++            }
++            Split => {
++                let axis_raw = self.get(op.ins[0])[0] as i64;
++                let in_shape = self.shape(op.ins[1]).to_vec();
++                let rank = in_shape.len() as i64;
++                let axis = if axis_raw < 0 { axis_raw + rank } else { axis_raw } as usize;
++                let n = p[0] as usize;
++                let outer: usize = in_shape[..axis].iter().product();
++                let inner: usize = in_shape[axis + 1..].iter().product();
++                let part = in_shape[axis] / n;
++                let src = self.get(op.ins[1]).to_vec();
++                for (k, &t) in op.outs.iter().enumerate() {
++                    let mut out = Vec::with_capacity(outer * part * inner);
++                    for o in 0..outer {
++                        let base = o * in_shape[axis] * inner + k * part * inner;
++                        out.extend_from_slice(&src[base..base + part * inner]);
++                    }
++                    self.set(t, out);
++                }
++            }
++        }
++        Ok(())
++    }
++
++    fn bias(&self, op: &Op, idx: usize) -> Option<Vec<f32>> {
++        op.ins.get(idx).filter(|&&t| t >= 0).map(|&t| self.get(t).to_vec())
++    }
++
++    fn conv(&self, op: &Op, depthwise: bool) -> Vec<f32> {
++        let p = &op.params;
++        let (pad, sw, sh, act, dw, dh) = (p[0], p[1] as usize, p[2] as usize, p[3], p[4] as usize, p[5] as usize);
++        let mult = p.get(6).copied().unwrap_or(1) as usize;
++        let [_, h, w, c] = dims4(self.shape(op.ins[0]));
++        let ws = dims4(self.shape(op.ins[1]));
++        let [_, oh, ow, o] = dims4(self.shape(op.outs[0]));
++        let (kh, kw) = (ws[1], ws[2]);
++        let (ph, pw) = if pad == 1 { (0, 0) } else { (same_pad(h, kh, sh, dh, oh), same_pad(w, kw, sw, dw, ow)) };
++        let x = self.get(op.ins[0]);
++        let wt = self.get(op.ins[1]);
++        let bias = self.bias(op, 2);
++        let mut out = vec![0f32; oh * ow * o];
++        if depthwise {
++            // w: [1, kh, kw, c*mult]
++            for oy in 0..oh {
++                for ox in 0..ow {
++                    let acc = &mut out[(oy * ow + ox) * o..(oy * ow + ox + 1) * o];
++                    for i in 0..kh {
++                        let iy = (oy * sh + i * dh) as isize - ph as isize;
++                        if iy < 0 || iy >= h as isize {
++                            continue;
++                        }
++                        for j in 0..kw {
++                            let ix = (ox * sw + j * dw) as isize - pw as isize;
++                            if ix < 0 || ix >= w as isize {
++                                continue;
++                            }
++                            let xin = &x[((iy as usize) * w + ix as usize) * c..][..c];
++                            let wk = &wt[(i * kw + j) * o..][..o];
++                            for ch in 0..o {
++                                acc[ch] += xin[ch / mult] * wk[ch];
++                            }
++                        }
++                    }
++                }
++            }
++        } else {
++            // w: [o, kh, kw, cin_per_group]
++            let ci = ws[3];
++            let groups = c / ci;
++            let og = o / groups;
++            for oy in 0..oh {
++                for ox in 0..ow {
++                    let acc = &mut out[(oy * ow + ox) * o..(oy * ow + ox + 1) * o];
++                    for i in 0..kh {
++                        let iy = (oy * sh + i * dh) as isize - ph as isize;
++                        if iy < 0 || iy >= h as isize {
++                            continue;
++                        }
++                        for j in 0..kw {
++                            let ix = (ox * sw + j * dw) as isize - pw as isize;
++                            if ix < 0 || ix >= w as isize {
++                                continue;
++                            }
++                            let xin = &x[((iy as usize) * w + ix as usize) * c..][..c];
++                            for oc in 0..o {
++                                let g = oc / og;
++                                let xs = &xin[g * ci..(g + 1) * ci];
++                                let wk = &wt[((oc * kh + i) * kw + j) * ci..][..ci];
++                                acc[oc] += dot(xs, wk);
++                            }
++                        }
++                    }
++                }
++            }
++        }
++        if let Some(b) = bias {
++            for px in out.chunks_mut(o) {
++                for (v, bb) in px.iter_mut().zip(&b) {
++                    *v += bb;
++                }
++            }
++        }
++        activation(&mut out, act);
++        out
++    }
++
++    fn tconv(&self, op: &Op) -> Vec<f32> {
++        let p = &op.params;
++        let (pad, sw, sh, act) = (p[0], p[1] as usize, p[2] as usize, p.get(3).copied().unwrap_or(0));
++        let oshape: Vec<usize> = self.get(op.ins[0]).iter().map(|&v| v as usize).collect();
++        let [_, oh, ow, o] = dims4(&oshape);
++        let ws = dims4(self.shape(op.ins[1]));
++        let (kh, kw, ci) = (ws[1], ws[2], ws[3]);
++        let [_, h, w, _] = dims4(self.shape(op.ins[2]));
++        let (ph, pw) = if pad == 0 {
++            (((h - 1) * sh + kh).saturating_sub(oh) / 2, ((w - 1) * sw + kw).saturating_sub(ow) / 2)
++        } else {
++            (0, 0)
++        };
++        let wt = self.get(op.ins[1]);
++        let x = self.get(op.ins[2]);
++        let bias = self.bias(op, 3);
++        let mut out = vec![0f32; oh * ow * o];
++        for y in 0..h {
++            for xx in 0..w {
++                let v = &x[(y * w + xx) * ci..][..ci];
++                for i in 0..kh {
++                    let oy = (y * sh + i) as isize - ph as isize;
++                    if oy < 0 || oy >= oh as isize {
++                        continue;
++                    }
++                    for j in 0..kw {
++                        let ox = (xx * sw + j) as isize - pw as isize;
++                        if ox < 0 || ox >= ow as isize {
++                            continue;
++                        }
++                        let acc = &mut out[((oy as usize) * ow + ox as usize) * o..][..o];
++                        for (oc, a) in acc.iter_mut().enumerate() {
++                            let wk = &wt[((oc * kh + i) * kw + j) * ci..][..ci];
++                            *a += dot(wk, v);
++                        }
++                    }
++                }
++            }
++        }
++        if let Some(b) = bias {
++            for px in out.chunks_mut(o) {
++                for (v, bb) in px.iter_mut().zip(&b) {
++                    *v += bb;
++                }
++            }
++        }
++        activation(&mut out, act);
++        out
++    }
++}
++
++// ------------------------------------------------------------------ codec
++
++static ENCODER_MODEL: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/lyra/soundstream_encoder.lyrb"));
++static DECODER_MODEL: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/lyra/lyragan.lyrb"));
++static CODEBOOKS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/lyra/rvq.bin"));
++
++fn codebooks() -> &'static [f32] {
++    static CB: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
++    CB.get_or_init(|| {
++        CODEBOOKS
++            .chunks_exact(4)
++            .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
++            .collect()
++    })
++}
++
++fn model(which: &'static [u8], cell: &'static std::sync::OnceLock<std::sync::Arc<Model>>) -> Result<std::sync::Arc<Model>, LyraError> {
++    if let Some(m) = cell.get() {
++        return Ok(m.clone());
++    }
++    let m = std::sync::Arc::new(Model::parse(which)?);
++    Ok(cell.get_or_init(|| m).clone())
++}
++
++static ENC: std::sync::OnceLock<std::sync::Arc<Model>> = std::sync::OnceLock::new();
++static DEC: std::sync::OnceLock<std::sync::Arc<Model>> = std::sync::OnceLock::new();
++
++/// Number of quantizers for a bitrate (3200, 6000 or 9200 bit/s).
++pub fn quantizers_for_bitrate(bitrate: u32) -> Option<usize> {
++    match bitrate {
++        3200 => Some(16),
++        6000 => Some(30),
++        9200 => Some(46),
++        _ => None,
++    }
++}
++
++/// Bytes per 20 ms frame for a number of quantizers.
++pub const fn frame_bytes(quantizers: usize) -> usize {
++    (quantizers * BITS_PER_QUANTIZER).div_ceil(8)
++}
++
++/// Streaming encoder: 320 samples (16 kHz, -1..1) in, one packet out.
++pub struct Encoder {
++    runner: Runner,
++    quantizers: usize,
++}
++
++impl Encoder {
++    pub fn new(quantizers: usize) -> Result<Self, LyraError> {
++        if quantizers == 0 || quantizers > MAX_QUANTIZERS {
++            return err("bad quantizer count");
++        }
++        Ok(Self { runner: Runner::new(model(ENCODER_MODEL, &ENC)?), quantizers })
++    }
++
++    pub fn encode(&mut self, frame: &[f32]) -> Result<Vec<u8>, LyraError> {
++        if frame.len() != FRAME_SAMPLES {
++            return err("frame must be 320 samples");
++        }
++        let mut residual = self.runner.run(frame)?;
++        if residual.len() != NUM_FEATURES {
++            return err("encoder output has the wrong size");
++        }
++        let cb = codebooks();
++        let mut bits = Vec::with_capacity(self.quantizers);
++        for q in 0..self.quantizers {
++            let book = &cb[q * CODEBOOK_SIZE * NUM_FEATURES..(q + 1) * CODEBOOK_SIZE * NUM_FEATURES];
++            let mut best = (f32::INFINITY, 0usize);
++            for k in 0..CODEBOOK_SIZE {
++                let code = &book[k * NUM_FEATURES..(k + 1) * NUM_FEATURES];
++                let d: f32 = code.iter().zip(&residual).map(|(c, r)| (c - r) * (c - r)).sum();
++                if d < best.0 {
++                    best = (d, k);
++                }
++            }
++            let code = &book[best.1 * NUM_FEATURES..(best.1 + 1) * NUM_FEATURES];
++            for (r, c) in residual.iter_mut().zip(code) {
++                *r -= c;
++            }
++            bits.push(best.1 as u8);
++        }
++        Ok(pack(&bits))
++    }
++}
++
++/// Streaming decoder: one packet in, 320 samples out.
++pub struct Decoder {
++    runner: Runner,
++    quantizers: usize,
++}
++
++impl Decoder {
++    pub fn new(quantizers: usize) -> Result<Self, LyraError> {
++        if quantizers == 0 || quantizers > MAX_QUANTIZERS {
++            return err("bad quantizer count");
++        }
++        Ok(Self { runner: Runner::new(model(DECODER_MODEL, &DEC)?), quantizers })
++    }
++
++    pub fn decode(&mut self, packet: &[u8]) -> Result<Vec<f32>, LyraError> {
++        if packet.len() != frame_bytes(self.quantizers) {
++            return err("packet has the wrong size");
++        }
++        let idx = unpack(packet, self.quantizers);
++        let cb = codebooks();
++        let mut features = vec![0f32; NUM_FEATURES];
++        for (q, &k) in idx.iter().enumerate() {
++            let code = &cb[(q * CODEBOOK_SIZE + k as usize) * NUM_FEATURES..][..NUM_FEATURES];
++            for (f, c) in features.iter_mut().zip(code) {
++                *f += c;
++            }
++        }
++        self.runner.run(&features)
++    }
++}
++
++fn pack(indices: &[u8]) -> Vec<u8> {
++    let mut out = vec![0u8; frame_bytes(indices.len())];
++    for (i, &v) in indices.iter().enumerate() {
++        let byte = i / 2;
++        if i % 2 == 0 {
++            out[byte] |= (v & 0x0f) << 4;
++        } else {
++            out[byte] |= v & 0x0f;
++        }
++    }
++    out
++}
++
++fn unpack(packet: &[u8], quantizers: usize) -> Vec<u8> {
++    (0..quantizers)
++        .map(|i| {
++            let b = packet[i / 2];
++            if i % 2 == 0 { b >> 4 } else { b & 0x0f }
++        })
++        .collect()
++}
++
