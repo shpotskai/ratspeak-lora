@@ -176,7 +176,7 @@ index bfbc0d6..51c3199 100644
      function announce(text) {
          var node = el('voice-memo-announcer');
 diff --git a/src-tauri/Cargo.lock b/src-tauri/Cargo.lock
-index 7570b8a..5a477a4 100644
+index 7570b8a..e2dfa67 100644
 --- a/src-tauri/Cargo.lock
 +++ b/src-tauri/Cargo.lock
 @@ -50,6 +50,15 @@ dependencies = [
@@ -195,7 +195,53 @@ index 7570b8a..5a477a4 100644
  [[package]]
  name = "alloc-no-stdlib"
  version = "3.0.0"
-@@ -345,6 +354,19 @@ version = "1.5.1"
+@@ -157,6 +166,45 @@ dependencies = [
+  "zbus 5.13.2",
+ ]
+ 
++[[package]]
++name = "asn1-rs"
++version = "0.7.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b7f43a50ac4fdca5df8e885c21b835997f0a1cdee65494a6847694a98652d9d8"
++dependencies = [
++ "asn1-rs-derive",
++ "asn1-rs-impl",
++ "displaydoc",
++ "nom",
++ "num-traits",
++ "rusticata-macros",
++ "thiserror 2.0.21",
++ "time",
++]
++
++[[package]]
++name = "asn1-rs-derive"
++version = "0.6.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3109e49b1e4909e9db6515a30c633684d68cdeaa252f215214cb4fa1a5bfee2c"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn 2.0.119",
++ "synstructure",
++]
++
++[[package]]
++name = "asn1-rs-impl"
++version = "0.2.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "7b18050c2cd6fe86c3a76584ef5e0baf286d038cda203eb6223df2cc413565f7"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn 2.0.119",
++]
++
+ [[package]]
+ name = "async-broadcast"
+ version = "0.7.2"
+@@ -345,6 +393,70 @@ version = "1.5.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
  
@@ -212,10 +258,193 @@ index 7570b8a..5a477a4 100644
 + "num-traits",
 +]
 +
++[[package]]
++name = "axum"
++version = "0.8.9"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "31b698c5f9a010f6573133b09e0de5408834d0c82f8d7475a89fc1867a71cd90"
++dependencies = [
++ "axum-core",
++ "base64 0.22.1",
++ "bytes",
++ "futures-util",
++ "http",
++ "http-body",
++ "http-body-util",
++ "hyper",
++ "hyper-util",
++ "itoa",
++ "matchit",
++ "memchr",
++ "mime",
++ "percent-encoding",
++ "pin-project-lite",
++ "serde_core",
++ "serde_json",
++ "serde_path_to_error",
++ "sha1",
++ "sync_wrapper",
++ "tokio",
++ "tokio-tungstenite",
++ "tower",
++ "tower-layer",
++ "tower-service",
++]
++
++[[package]]
++name = "axum-core"
++version = "0.5.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "08c78f31d7b1291f7ee735c1c6780ccde7785daae9a9206026862dab7d8792d1"
++dependencies = [
++ "bytes",
++ "futures-core",
++ "http",
++ "http-body",
++ "http-body-util",
++ "mime",
++ "pin-project-lite",
++ "sync_wrapper",
++ "tower-layer",
++ "tower-service",
++]
++
  [[package]]
  name = "base64"
  version = "0.21.7"
-@@ -532,6 +554,12 @@ version = "3.20.3"
+@@ -378,7 +490,7 @@ dependencies = [
+  "bitflags 2.13.2",
+  "cexpr",
+  "clang-sys",
+- "itertools",
++ "itertools 0.13.0",
+  "proc-macro2",
+  "quote",
+  "regex",
+@@ -404,7 +516,7 @@ version = "0.8.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "08807e080ed7f9d5433fa9b275196cfc35414f66a0c79d864dc51a0d825231a3"
+ dependencies = [
+- "bit-vec",
++ "bit-vec 0.8.0",
+ ]
+ 
+ [[package]]
+@@ -413,6 +525,15 @@ version = "0.8.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7"
+ 
++[[package]]
++name = "bit-vec"
++version = "0.9.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b71798fca2c1fe1086445a7258a4bc81e6e49dcd24c8d0dd9a1e57395b603f51"
++dependencies = [
++ "serde",
++]
++
+ [[package]]
+ name = "bitcoin_hashes"
+ version = "0.14.101"
+@@ -505,6 +626,64 @@ dependencies = [
+  "piper",
+ ]
+ 
++[[package]]
++name = "bluer"
++version = "0.17.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "af68112f5c60196495c8b0eea68349817855f565df5b04b2477916d09fb1a901"
++dependencies = [
++ "custom_debug",
++ "dbus",
++ "dbus-crossroads",
++ "dbus-tokio",
++ "displaydoc",
++ "futures",
++ "hex",
++ "lazy_static",
++ "libc",
++ "log",
++ "macaddr",
++ "nix 0.29.0",
++ "num-derive",
++ "num-traits",
++ "pin-project",
++ "serde",
++ "serde_json",
++ "strum",
++ "tokio",
++ "tokio-stream",
++ "uuid",
++]
++
++[[package]]
++name = "bluez-async"
++version = "0.8.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "84ae4213cc2a8dc663acecac67bbdad05142be4d8ef372b6903abf878b0c690a"
++dependencies = [
++ "bitflags 2.13.2",
++ "bluez-generated",
++ "dbus",
++ "dbus-tokio",
++ "futures",
++ "itertools 0.14.0",
++ "log",
++ "serde",
++ "serde-xml-rs",
++ "thiserror 2.0.21",
++ "tokio",
++ "uuid",
++]
++
++[[package]]
++name = "bluez-generated"
++version = "0.4.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9676783265eadd6f11829982792c6f303f3854d014edfba384685dcf237dd062"
++dependencies = [
++ "dbus",
++]
++
+ [[package]]
+ name = "brotli"
+ version = "9.1.1"
+@@ -526,12 +705,45 @@ dependencies = [
+  "alloc-stdlib",
+ ]
+ 
++[[package]]
++name = "btleplug"
++version = "0.13.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f48faeeeb43498bf6f58a610cb92e68ac3ebef7dd723963fd172e67f045b058c"
++dependencies = [
++ "async-trait",
++ "bitflags 2.13.2",
++ "bluez-async",
++ "dashmap",
++ "dbus",
++ "futures",
++ "jni 0.22.5",
++ "log",
++ "objc2",
++ "objc2-core-bluetooth",
++ "objc2-foundation",
++ "once_cell",
++ "static_assertions",
++ "thiserror 2.0.21",
++ "tokio",
++ "tokio-stream",
++ "uuid",
++ "windows 0.62.2",
++ "windows-future 0.3.2",
++]
++
+ [[package]]
+ name = "bumpalo"
+ version = "3.20.3"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649"
  
@@ -228,7 +457,187 @@ index 7570b8a..5a477a4 100644
  [[package]]
  name = "bytemuck"
  version = "1.25.2"
-@@ -1526,6 +1554,26 @@ dependencies = [
+@@ -1140,14 +1352,60 @@ dependencies = [
+  "syn 2.0.119",
+ ]
+ 
++[[package]]
++name = "custom_debug"
++version = "0.6.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2da7d1ad9567b3e11e877f1d7a0fa0360f04162f94965fc4448fbed41a65298e"
++dependencies = [
++ "custom_debug_derive",
++]
++
++[[package]]
++name = "custom_debug_derive"
++version = "0.6.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a707ceda8652f6c7624f2be725652e9524c815bf3b9d55a0b2320be2303f9c11"
++dependencies = [
++ "darling 0.20.11",
++ "proc-macro2",
++ "quote",
++ "syn 2.0.119",
++ "synstructure",
++]
++
++[[package]]
++name = "darling"
++version = "0.20.11"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "fc7f46116c46ff9ab3eb1597a45688b6715c6e628b5c133e288e709a29bcb4ee"
++dependencies = [
++ "darling_core 0.20.11",
++ "darling_macro 0.20.11",
++]
++
+ [[package]]
+ name = "darling"
+ version = "0.21.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "9cdf337090841a411e2a7f3deb9187445851f91b309c0c0a29e05f74a00a48c0"
+ dependencies = [
+- "darling_core",
+- "darling_macro",
++ "darling_core 0.21.3",
++ "darling_macro 0.21.3",
++]
++
++[[package]]
++name = "darling_core"
++version = "0.20.11"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0d00b9596d185e565c2207a0b01f8bd1a135483d02d9b7b0a54b11da8d53412e"
++dependencies = [
++ "fnv",
++ "ident_case",
++ "proc-macro2",
++ "quote",
++ "strsim",
++ "syn 2.0.119",
+ ]
+ 
+ [[package]]
+@@ -1164,34 +1422,76 @@ dependencies = [
+  "syn 2.0.119",
+ ]
+ 
++[[package]]
++name = "darling_macro"
++version = "0.20.11"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "fc34b93ccb385b40dc71c6fceac4b2ad23662c7eeb248cf10d529b7e055b6ead"
++dependencies = [
++ "darling_core 0.20.11",
++ "quote",
++ "syn 2.0.119",
++]
++
+ [[package]]
+ name = "darling_macro"
+ version = "0.21.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "d38308df82d1080de0afee5d069fa14b0326a88c14f15c5ccda35b4a6c414c81"
+ dependencies = [
+- "darling_core",
++ "darling_core 0.21.3",
+  "quote",
+  "syn 2.0.119",
+ ]
+ 
++[[package]]
++name = "dashmap"
++version = "6.2.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e6361d5c062261c78a176addb82d4c821ae42bed6089de0e12603cd25de2059c"
++dependencies = [
++ "cfg-if",
++ "crossbeam-utils",
++ "hashbrown 0.14.5",
++ "lock_api",
++ "once_cell",
++ "parking_lot_core",
++]
++
+ [[package]]
+ name = "dasp_sample"
+ version = "0.11.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "0c87e182de0887fd5361989c677c4e8f5000cd9491d6d563161a8f3a5519fc7f"
+ 
++[[package]]
++name = "data-encoding"
++version = "2.12.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "759826d540d3707afbe81a6bf65c19d99a57c83859d0b79679db04f0513c2a92"
++
+ [[package]]
+ name = "dbus"
+ version = "0.9.12"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "3ab69f03cc8c4340c9c8e315114e1658e6775a9b16a04357973aa21cec22b32e"
+ dependencies = [
++ "futures-channel",
++ "futures-util",
+  "libc",
+  "libdbus-sys",
+  "windows-sys 0.61.2",
+ ]
+ 
++[[package]]
++name = "dbus-crossroads"
++version = "0.5.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "64bff0bd181fba667660276c6b7ebdc50cff37ce593e7adf9e734f89c8f444e8"
++dependencies = [
++ "dbus",
++]
++
+ [[package]]
+ name = "dbus-secret-service"
+ version = "4.1.0"
+@@ -1211,6 +1511,17 @@ dependencies = [
+  "zeroize",
+ ]
+ 
++[[package]]
++name = "dbus-tokio"
++version = "0.7.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "007688d459bc677131c063a3a77fb899526e17b7980f390b69644bdbc41fad13"
++dependencies = [
++ "dbus",
++ "libc",
++ "tokio",
++]
++
+ [[package]]
+ name = "der"
+ version = "0.7.10"
+@@ -1224,6 +1535,20 @@ dependencies = [
+  "zeroize",
+ ]
+ 
++[[package]]
++name = "der-parser"
++version = "10.0.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "07da5016415d5a3c4dd39b11ed26f915f52fc4e0dc197d87908bc916e51bc1a6"
++dependencies = [
++ "asn1-rs",
++ "displaydoc",
++ "nom",
++ "num-bigint",
++ "num-traits",
++ "rusticata-macros",
++]
++
+ [[package]]
+ name = "der_derive"
+ version = "0.7.3"
+@@ -1526,6 +1851,26 @@ dependencies = [
   "syn 2.0.119",
  ]
  
@@ -255,10 +664,158 @@ index 7570b8a..5a477a4 100644
  [[package]]
  name = "equivalent"
  version = "1.0.2"
-@@ -2826,6 +2874,16 @@ dependencies = [
+@@ -1701,6 +2046,21 @@ dependencies = [
+  "percent-encoding",
+ ]
+ 
++[[package]]
++name = "futures"
++version = "0.3.34"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3"
++dependencies = [
++ "futures-channel",
++ "futures-core",
++ "futures-executor",
++ "futures-io",
++ "futures-sink",
++ "futures-task",
++ "futures-util",
++]
++
+ [[package]]
+ name = "futures-channel"
+ version = "0.3.34"
+@@ -1708,6 +2068,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
+ dependencies = [
+  "futures-core",
++ "futures-sink",
+ ]
+ 
+ [[package]]
+@@ -1775,6 +2136,7 @@ version = "0.3.34"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
+ dependencies = [
++ "futures-channel",
+  "futures-core",
+  "futures-io",
+  "futures-macro",
+@@ -2246,6 +2608,12 @@ version = "1.10.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
+ 
++[[package]]
++name = "httpdate"
++version = "1.0.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "62d75c6c4b2ce8385bdbe2bd2355b3df6a50f75d42b18d460d05c6e094c025b3"
++
+ [[package]]
+ name = "hybrid-array"
+ version = "0.4.15"
+@@ -2269,6 +2637,7 @@ dependencies = [
+  "http",
+  "http-body",
+  "httparse",
++ "httpdate",
+  "itoa",
+  "pin-project-lite",
+  "smallvec",
+@@ -2530,6 +2899,16 @@ dependencies = [
+  "hybrid-array",
+ ]
+ 
++[[package]]
++name = "io-kit-sys"
++version = "0.4.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "617ee6cf8e3f66f3b4ea67a4058564628cde41901316e19f559e14c7c72c5e7b"
++dependencies = [
++ "core-foundation-sys",
++ "mach2",
++]
++
+ [[package]]
+ name = "ipnet"
+ version = "2.12.1"
+@@ -2545,6 +2924,15 @@ dependencies = [
+  "either",
+ ]
+ 
++[[package]]
++name = "itertools"
++version = "0.14.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285"
++dependencies = [
++ "either",
++]
++
+ [[package]]
+ name = "itoa"
+ version = "1.0.18"
+@@ -2604,6 +2992,35 @@ dependencies = [
+  "windows-sys 0.45.0",
+ ]
+ 
++[[package]]
++name = "jni"
++version = "0.22.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4248e6ad2d64f22d2571c2797765524dd5b54edb4fa77179bdee2130d85baf34"
++dependencies = [
++ "android_system_properties",
++ "cfg-if",
++ "jni-macros",
++ "jni-sys 0.4.1",
++ "log",
++ "simd_cesu8",
++ "thiserror 2.0.21",
++ "windows-link 0.100.0",
++]
++
++[[package]]
++name = "jni-macros"
++version = "0.22.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "672258ce91341391d5c8d2cea722d54890592df5f63c388d8316d01814fb38f9"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "rustc_version",
++ "simd_cesu8",
++ "syn 3.0.3",
++]
++
+ [[package]]
+ name = "jni-sys"
+ version = "0.3.1"
+@@ -2826,6 +3243,36 @@ dependencies = [
   "sqlcipher-src",
  ]
  
++[[package]]
++name = "libudev"
++version = "0.3.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "78b324152da65df7bb95acfcaab55e3097ceaab02fb19b228a9eb74d55f135e0"
++dependencies = [
++ "libc",
++ "libudev-sys",
++]
++
++[[package]]
++name = "libudev-sys"
++version = "0.1.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3c8469b4a23b962c1396b9b451dda50ef5b283e8dd309d69033475fa9b334324"
++dependencies = [
++ "libc",
++ "pkg-config",
++]
++
 +[[package]]
 +name = "libwebp-sys"
 +version = "0.9.6"
@@ -272,10 +829,188 @@ index 7570b8a..5a477a4 100644
  [[package]]
  name = "linux-raw-sys"
  version = "0.12.1"
-@@ -4433,11 +4491,13 @@ dependencies = [
+@@ -2962,6 +3409,12 @@ dependencies = [
+  "uuid",
+ ]
+ 
++[[package]]
++name = "macaddr"
++version = "1.0.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "baee0bbc17ce759db233beb01648088061bf678383130602a298e6998eedb2d8"
++
+ [[package]]
+ name = "mach2"
+ version = "0.4.3"
+@@ -2991,6 +3444,12 @@ dependencies = [
+  "regex-automata",
+ ]
+ 
++[[package]]
++name = "matchit"
++version = "0.8.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
++
+ [[package]]
+ name = "md-5"
+ version = "0.11.0"
+@@ -3139,6 +3598,17 @@ version = "1.0.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
+ 
++[[package]]
++name = "nix"
++version = "0.26.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "598beaf3cc6fdd9a5dfb1630c2800c7acd31df7aaf0f565796fba2b53ca1af1b"
++dependencies = [
++ "bitflags 1.3.2",
++ "cfg-if",
++ "libc",
++]
++
+ [[package]]
+ name = "nix"
+ version = "0.29.0"
+@@ -3355,6 +3825,7 @@ version = "0.3.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "79b30b9eacc37434a61377866f68b27acef9fa5496f25cc9ca8b2549032e0394"
+ dependencies = [
++ "bitflags 2.13.2",
+  "objc2",
+  "objc2-foundation",
+ ]
+@@ -3576,6 +4047,15 @@ dependencies = [
+  "byteorder",
+ ]
+ 
++[[package]]
++name = "oid-registry"
++version = "0.8.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "12f40cff3dde1b6087cc5d5f5d4d65712f34016a03ed60e9c08dcc392736b5b7"
++dependencies = [
++ "asn1-rs",
++]
++
+ [[package]]
+ name = "once_cell"
+ version = "1.21.4"
+@@ -3742,6 +4222,35 @@ dependencies = [
+  "hmac 0.13.0",
+ ]
+ 
++[[package]]
++name = "pcsc"
++version = "2.9.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "7dd833ecf8967e65934c49d3521a175929839bf6d0e497f3bd0d3a2ca08943da"
++dependencies = [
++ "bitflags 2.13.2",
++ "pcsc-sys",
++]
++
++[[package]]
++name = "pcsc-sys"
++version = "1.3.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e14ef017e15d2e5592a9e39a346c1dbaea5120bab7ed7106b210ef58ebd97003"
++dependencies = [
++ "pkg-config",
++]
++
++[[package]]
++name = "pem"
++version = "4.0.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2562f7914a879222f3cd7641f89ed8f7f0d9784cd17252fb6ca092e7eab03560"
++dependencies = [
++ "base64 0.23.1",
++ "serde_core",
++]
++
+ [[package]]
+ name = "pem-rfc7468"
+ version = "0.7.0"
+@@ -3810,6 +4319,26 @@ dependencies = [
+  "siphasher",
+ ]
+ 
++[[package]]
++name = "pin-project"
++version = "1.2.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a6c2123f4708bbd422630a6dae7c03f678b1ce1f1c99e4c4b3beac69c8174cc9"
++dependencies = [
++ "pin-project-internal",
++]
++
++[[package]]
++name = "pin-project-internal"
++version = "1.2.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "358938fd6df944c1e44bb328b60fb275f13c804aac47ba26a1165d45a3f87756"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn 3.0.3",
++]
++
+ [[package]]
+ name = "pin-project-lite"
+ version = "0.2.19"
+@@ -4298,12 +4827,16 @@ dependencies = [
+ name = "ratspeak-host"
+ version = "1.0.3"
+ dependencies = [
++ "axum",
+  "base64 0.22.1",
+  "block2",
+  "bytes",
+  "embed-resource",
++ "futures-util",
+  "glob",
+  "hex",
++ "hyper",
++ "hyper-util",
+  "jni 0.19.0",
+  "libc",
+  "lrgp",
+@@ -4322,6 +4855,7 @@ dependencies = [
+  "ratspeak-ipc-client",
+  "ratspeak-runtime",
+  "ratspeak-vault",
++ "rcgen",
+  "ring",
+  "rmpv",
+  "rns-crypto",
+@@ -4331,14 +4865,20 @@ dependencies = [
+  "rns-runtime",
+  "rns-transport",
+  "rusqlite",
++ "rustls",
+  "serde",
+  "serde_json",
++ "serialport",
+  "static_vcruntime",
+  "thiserror 2.0.21",
++ "time",
+  "tokio",
++ "tokio-rustls",
+  "tracing",
++ "url",
+  "uuid",
+  "windows-sys 0.61.2",
++ "x509-parser",
+  "zeroize",
+ ]
+ 
+@@ -4433,11 +4973,14 @@ dependencies = [
   "rusqlite",
   "serde",
   "serde_json",
++ "serialport",
 + "ssimulacra2",
   "thiserror 2.0.21",
   "tokio",
@@ -286,7 +1021,220 @@ index 7570b8a..5a477a4 100644
   "zeroize",
  ]
  
-@@ -5483,6 +5543,18 @@ dependencies = [
+@@ -4504,6 +5047,20 @@ version = "0.6.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
+ 
++[[package]]
++name = "rcgen"
++version = "0.14.10"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8774e05a7d0de114588e6a28fe7e71694b82614ed569d86d8b389dfbc98b8ad8"
++dependencies = [
++ "pem",
++ "ring",
++ "rustls-pki-types",
++ "time",
++ "x509-parser",
++ "yasna",
++]
++
+ [[package]]
+ name = "redox_syscall"
+ version = "0.5.18"
+@@ -4717,7 +5274,10 @@ dependencies = [
+ name = "rns-interface"
+ version = "1.6.2"
+ dependencies = [
++ "bluer",
++ "btleplug",
+  "bytes",
++ "futures",
+  "hex",
+  "if-addrs",
+  "jni 0.19.0",
+@@ -4734,10 +5294,12 @@ dependencies = [
+  "rns-wire",
+  "serde",
+  "serde_json",
++ "serialport",
+  "socket2 0.5.10",
+  "thiserror 2.0.21",
+  "tokio",
+  "tracing",
++ "uuid",
+  "windows 0.58.0",
+ ]
+ 
+@@ -4786,6 +5348,7 @@ dependencies = [
+  "des",
+  "hex",
+  "hkdf 0.12.4",
++ "pcsc",
+  "rns-crypto",
+  "rns-identity",
+  "rsa",
+@@ -4806,7 +5369,7 @@ dependencies = [
+  "hex",
+  "hmac 0.13.0",
+  "md-5",
+- "nix",
++ "nix 0.29.0",
+  "rmp-serde",
+  "rmpv",
+  "rns-crypto",
+@@ -4928,6 +5491,15 @@ dependencies = [
+  "semver",
+ ]
+ 
++[[package]]
++name = "rusticata-macros"
++version = "4.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "faf0c4a6ece9950b9abdb62b1cfcf2a68b3b67a10ba445b3bb85be2a293d0632"
++dependencies = [
++ "nom",
++]
++
+ [[package]]
+ name = "rustix"
+ version = "1.1.6"
+@@ -4941,6 +5513,40 @@ dependencies = [
+  "windows-sys 0.61.2",
+ ]
+ 
++[[package]]
++name = "rustls"
++version = "0.23.49"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f"
++dependencies = [
++ "once_cell",
++ "ring",
++ "rustls-pki-types",
++ "rustls-webpki",
++ "subtle",
++ "zeroize",
++]
++
++[[package]]
++name = "rustls-pki-types"
++version = "1.16.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "102f35f7de7b06d8c61f1cff6592f5253e0dea431c74867aad5dfd70f44663fb"
++dependencies = [
++ "zeroize",
++]
++
++[[package]]
++name = "rustls-webpki"
++version = "0.103.17"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e3a0760a887c14823fca5a1c970b01d47c328c696c0c64829d1df50e8f853fd5"
++dependencies = [
++ "ring",
++ "rustls-pki-types",
++ "untrusted",
++]
++
+ [[package]]
+ name = "rustversion"
+ version = "1.0.23"
+@@ -5134,6 +5740,18 @@ dependencies = [
+  "typeid",
+ ]
+ 
++[[package]]
++name = "serde-xml-rs"
++version = "0.8.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "cc2215ce3e6a77550b80a1c37251b7d294febaf42e36e21b7b411e0bf54d540d"
++dependencies = [
++ "log",
++ "serde",
++ "thiserror 2.0.21",
++ "xml",
++]
++
+ [[package]]
+ name = "serde_bytes"
+ version = "0.11.19"
+@@ -5188,6 +5806,17 @@ dependencies = [
+  "zmij",
+ ]
+ 
++[[package]]
++name = "serde_path_to_error"
++version = "0.1.20"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "10a9ff822e371bb5403e391ecd83e182e0e77ba7f6fe0160b795797109d1b457"
++dependencies = [
++ "itoa",
++ "serde",
++ "serde_core",
++]
++
+ [[package]]
+ name = "serde_repr"
+ version = "0.1.21"
+@@ -5242,7 +5871,7 @@ version = "3.17.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "a6d4e30573c8cb306ed6ab1dca8423eec9a463ea0e155f45399455e0368b27e0"
+ dependencies = [
+- "darling",
++ "darling 0.21.3",
+  "proc-macro2",
+  "quote",
+  "syn 2.0.119",
+@@ -5270,6 +5899,25 @@ dependencies = [
+  "syn 2.0.119",
+ ]
+ 
++[[package]]
++name = "serialport"
++version = "4.10.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6ba5f8f29aa20853c4e3e85a33ec580eb66be1f057142e77a333834a318bacf2"
++dependencies = [
++ "bitflags 2.13.2",
++ "cfg-if",
++ "core-foundation 0.10.1",
++ "core-foundation-sys",
++ "io-kit-sys",
++ "libudev",
++ "mach2",
++ "nix 0.26.4",
++ "scopeguard",
++ "unescaper",
++ "windows-sys 0.52.0",
++]
++
+ [[package]]
+ name = "servo_arc"
+ version = "0.4.3"
+@@ -5365,6 +6013,21 @@ version = "0.3.10"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+ 
++[[package]]
++name = "simd_cesu8"
++version = "1.2.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "51d61a816cde498a2e06c57cadc42c3f2f149eadcaf9e18ab388d4190d683873"
++dependencies = [
++ "simdutf8",
++]
++
++[[package]]
++name = "simdutf8"
++version = "0.1.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
++
+ [[package]]
+ name = "siphasher"
+ version = "1.0.3"
+@@ -5483,6 +6146,18 @@ dependencies = [
   "rsqlite-vfs",
  ]
  
@@ -305,7 +1253,116 @@ index 7570b8a..5a477a4 100644
  [[package]]
  name = "stable_deref_trait"
  version = "1.2.1"
-@@ -6551,6 +6623,17 @@ dependencies = [
+@@ -5531,6 +6206,28 @@ version = "0.11.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
+ 
++[[package]]
++name = "strum"
++version = "0.26.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8fec0f0aef304996cf250b31b5a10dee7980c85da9d759361292b8bca5a18f06"
++dependencies = [
++ "strum_macros",
++]
++
++[[package]]
++name = "strum_macros"
++version = "0.26.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4c6bee85a5a24955dc440386795aa378cd9cf82acd5f764469152d2270e581be"
++dependencies = [
++ "heck 0.5.0",
++ "proc-macro2",
++ "quote",
++ "rustversion",
++ "syn 2.0.119",
++]
++
+ [[package]]
+ name = "subtle"
+ version = "2.6.1"
+@@ -6173,6 +6870,40 @@ dependencies = [
+  "syn 3.0.3",
+ ]
+ 
++[[package]]
++name = "tokio-rustls"
++version = "0.26.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db"
++dependencies = [
++ "rustls",
++ "tokio",
++]
++
++[[package]]
++name = "tokio-stream"
++version = "0.1.19"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a3d06f0b082ba57c26b79407372e57cf2a1e28124f78e9479fe80322cf53420b"
++dependencies = [
++ "futures-core",
++ "pin-project-lite",
++ "tokio",
++ "tokio-util",
++]
++
++[[package]]
++name = "tokio-tungstenite"
++version = "0.29.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8f72a05e828585856dacd553fba484c242c46e391fb0e58917c942ee9202915c"
++dependencies = [
++ "futures-util",
++ "log",
++ "tokio",
++ "tungstenite",
++]
++
+ [[package]]
+ name = "tokio-util"
+ version = "0.7.19"
+@@ -6429,6 +7160,22 @@ version = "0.2.5"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
+ 
++[[package]]
++name = "tungstenite"
++version = "0.29.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6c01152af293afb9c7c2a57e4b559c5620b421f6d133261c60dd2d0cdb38e6b8"
++dependencies = [
++ "bytes",
++ "data-encoding",
++ "http",
++ "httparse",
++ "log",
++ "rand 0.9.5",
++ "sha1",
++ "thiserror 2.0.21",
++]
++
+ [[package]]
+ name = "typeid"
+ version = "1.0.3"
+@@ -6452,6 +7199,15 @@ dependencies = [
+  "windows-sys 0.61.2",
+ ]
+ 
++[[package]]
++name = "unescaper"
++version = "0.1.10"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "7285e83a80ce76f5e7bce79fa41f68d78ba62d1003cf27bf748ab24413808cf4"
++dependencies = [
++ "thiserror 2.0.21",
++]
++
+ [[package]]
+ name = "unicase"
+ version = "2.9.0"
+@@ -6551,6 +7307,17 @@ dependencies = [
   "wasm-bindgen",
  ]
  
@@ -323,7 +1380,7 @@ index 7570b8a..5a477a4 100644
  [[package]]
  name = "valuable"
  version = "0.1.1"
-@@ -6833,6 +6916,15 @@ dependencies = [
+@@ -6833,6 +7600,15 @@ dependencies = [
   "system-deps",
  ]
  
@@ -339,7 +1396,68 @@ index 7570b8a..5a477a4 100644
  [[package]]
  name = "webview2-com"
  version = "0.39.1"
-@@ -7630,6 +7722,25 @@ dependencies = [
+@@ -7110,6 +7886,12 @@ version = "0.2.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
+ 
++[[package]]
++name = "windows-link"
++version = "0.100.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9b39de7c7fe78858b0144c50c3fc000bab3be17d5e9b85b1053871693c7f7415"
++
+ [[package]]
+ name = "windows-numerics"
+ version = "0.2.0"
+@@ -7597,6 +8379,24 @@ dependencies = [
+  "tls_codec",
+ ]
+ 
++[[package]]
++name = "x509-parser"
++version = "0.18.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d43b0f71ce057da06bc0851b23ee24f3f86190b07203dd8f567d0b706a185202"
++dependencies = [
++ "asn1-rs",
++ "data-encoding",
++ "der-parser",
++ "lazy_static",
++ "nom",
++ "oid-registry",
++ "ring",
++ "rusticata-macros",
++ "thiserror 2.0.21",
++ "time",
++]
++
+ [[package]]
+ name = "xdg-home"
+ version = "1.3.0"
+@@ -7607,6 +8407,22 @@ dependencies = [
+  "windows-sys 0.59.0",
+ ]
+ 
++[[package]]
++name = "xml"
++version = "1.4.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2f45bb2c13fec6a6cb4c0f76a7e94839e110a14ec803ec2940777a94c347bc52"
++
++[[package]]
++name = "yasna"
++version = "0.6.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b5f6765e852b9b4dc8e2a76843e4d64d1cea8e79bcde0b6901aea8e7c7f08282"
++dependencies = [
++ "bit-vec 0.9.1",
++ "time",
++]
++
+ [[package]]
+ name = "yoke"
+ version = "0.8.3"
+@@ -7630,6 +8446,25 @@ dependencies = [
   "synstructure",
  ]
  
@@ -365,34 +1483,250 @@ index 7570b8a..5a477a4 100644
  [[package]]
  name = "zbus"
  version = "4.4.0"
+@@ -7646,7 +8481,7 @@ dependencies = [
+  "futures-sink",
+  "futures-util",
+  "hex",
+- "nix",
++ "nix 0.29.0",
+  "ordered-stream",
+  "rand 0.8.7",
+  "serde",
+diff --git a/src-tauri/Cargo.toml b/src-tauri/Cargo.toml
+index 6181d88..0353925 100644
+--- a/src-tauri/Cargo.toml
++++ b/src-tauri/Cargo.toml
+@@ -58,6 +58,11 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Cont
+ gtk = "0.18"
+ 
+ # The network's BLE and USB live in the host's own library, in `:network`.
++# ratspeak-lora: one app on the computer. Ratspeak runs Ratspeak Core's host
++# itself (`embedded_core.rs`), the same code and features as `ratspeakd`.
++[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
++ratspeak-host = { path = "../../ratspeak-core/crates/ratspeak-host", version = "1.0.3" }
++
+ [target.'cfg(target_os = "android")'.dependencies]
+ base64 = "0.22"
+ jni = "0.19"
+diff --git a/src-tauri/src/embedded_core.rs b/src-tauri/src/embedded_core.rs
+new file mode 100644
+index 0000000..f718989
+--- /dev/null
++++ b/src-tauri/src/embedded_core.rs
+@@ -0,0 +1,134 @@
++//! ratspeak-lora: Ratspeak Core's host inside Ratspeak's own process.
++//!
++//! One app on the computer: Ratspeak runs the network itself, on a thread of
++//! its own, where it used to start the Ratspeak Core app (which then started
++//! `ratspeakd`). Core's screens show inside Ratspeak's window (`dashboard/core`).
++//! The host is the same code `ratspeakd` runs, with the same profile and
++//! endpoint, so the window attaches to it exactly as before.
++
++use std::path::PathBuf;
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::{Mutex, OnceLock};
++use std::time::Duration;
++
++use ratspeak_host::host::{Host, HostOptions, is_profile_busy};
++use ratspeak_host::HostLimits;
++use ratspeak_ipc_client::{Endpoint, owner};
++
++/// How long a start waits for another host (an older Ratspeak Core still
++/// running) to let the profile go before leaving the network to it.
++const HANDOVER: Duration = Duration::from_secs(15);
++
++static RUNNING: AtomicBool = AtomicBool::new(false);
++static STOP: OnceLock<tokio::sync::Notify> = OnceLock::new();
++static DONE: Mutex<Option<std::sync::mpsc::Receiver<()>>> = Mutex::new(None);
++
++fn stop_signal() -> &'static tokio::sync::Notify {
++    STOP.get_or_init(tokio::sync::Notify::new)
++}
++
++/// Whether this process serves the network now (or is starting to).
++pub(crate) fn running() -> bool {
++    RUNNING.load(Ordering::SeqCst)
++}
++
++/// The profile every Ratspeak app on this computer uses.
++fn data_root() -> Option<PathBuf> {
++    ratspeak_ipc_client::default_data_root().ok()
++}
++
++/// Start the network in this process unless it already runs here. A person's
++/// Turn off holds unless `turn_on`.
++pub(crate) fn start(turn_on: bool) -> Result<(), String> {
++    let root = data_root().ok_or_else(|| "No profile folder".to_string())?;
++    if turn_on {
++        owner::clear_turned_off(&root).map_err(|error| error.to_string())?;
++    } else if owner::turned_off(&root) {
++        return Ok(());
++    }
++    if RUNNING.swap(true, Ordering::SeqCst) {
++        return Ok(());
++    }
++    let (done_tx, done_rx) = std::sync::mpsc::channel();
++    *DONE.lock().unwrap_or_else(|e| e.into_inner()) = Some(done_rx);
++    let spawned = std::thread::Builder::new()
++        .name("ratspeak-network".into())
++        .spawn(move || {
++            serve(root);
++            RUNNING.store(false, Ordering::SeqCst);
++            let _ = done_tx.send(());
++        });
++    if let Err(error) = spawned {
++        RUNNING.store(false, Ordering::SeqCst);
++        return Err(error.to_string());
++    }
++    Ok(())
++}
++
++fn serve(root: PathBuf) {
++    let limits = HostLimits::desktop();
++    let runtime = match limits.runtime() {
++        Ok(runtime) => runtime,
++        Err(error) => {
++            tracing::error!(kind = ?error.kind(), "the network's runtime did not start");
++            return;
++        }
++    };
++    runtime.block_on(async move {
++        let deadline = tokio::time::Instant::now() + HANDOVER;
++        let host = loop {
++            let options = HostOptions {
++                // Ratspeak Core's own hosts adopt a Ratspeak 1.x profile; so does this one.
++                adopt_legacy: true,
++                keystore: ratspeak_host::KeystoreChoice::for_apps(),
++                ..HostOptions::at(Endpoint::for_data_root(&root))
++            };
++            match Host::start_with_options(
++                root.clone(),
++                env!("CARGO_PKG_VERSION"),
++                limits,
++                options,
++            )
++            .await
++            {
++                Ok(host) => break host,
++                Err(error) if is_profile_busy(&error) && tokio::time::Instant::now() < deadline => {
++                    tokio::time::sleep(Duration::from_millis(250)).await;
++                }
++                Err(error) if is_profile_busy(&error) => {
++                    tracing::info!("another host serves this profile; Ratspeak attaches to it");
++                    return;
++                }
++                Err(_) => {
++                    tracing::error!(reason = "start_failed", "the network did not start");
++                    return;
++                }
++            }
++        };
++        tracing::info!("the network runs inside Ratspeak");
++        tokio::select! {
++            _ = host.server.shutdown_requested() => {}
++            _ = stop_signal().notified() => {}
++        }
++        let reason = host.server.shutdown_reason();
++        host.stop().await;
++        // Turn off and Shut down hold until Turn on, as with Ratspeak Core.
++        if reason.as_deref().is_some_and(owner::stop_turns_off) {
++            let _ = owner::mark_turned_off(&root);
++        }
++        tracing::info!("the network stopped");
++    });
++}
++
++/// Stop the network and wait for it, at most `limit`: quitting Ratspeak.
++pub(crate) fn stop_and_wait(limit: Duration) {
++    if !running() {
++        return;
++    }
++    stop_signal().notify_one();
++    stop_signal().notify_waiters();
++    let done = DONE.lock().unwrap_or_else(|e| e.into_inner()).take();
++    if let Some(done) = done {
++        let _ = done.recv_timeout(limit);
++    }
++}
 diff --git a/src-tauri/src/lib.rs b/src-tauri/src/lib.rs
-index f61ba94..c9cac83 100644
+index f61ba94..19959da 100644
 --- a/src-tauri/src/lib.rs
 +++ b/src-tauri/src/lib.rs
-@@ -85,6 +85,10 @@ const TRAY_SHOW_ID: &str = "ratspeak_tray_show";
+@@ -43,6 +43,8 @@ mod local_image;
+ mod login_item;
+ #[cfg(not(any(target_os = "android", target_os = "ios")))]
+ mod network_app;
++#[cfg(any(windows, target_os = "linux"))]
++mod embedded_core;
+ #[cfg(not(any(target_os = "android", target_os = "ios")))]
+ mod network_autostart;
+ mod paper_deep_link;
+@@ -85,6 +87,9 @@ const TRAY_SHOW_ID: &str = "ratspeak_tray_show";
      not(target_os = "macos")
  ))]
  const TRAY_QUIT_ID: &str = "ratspeak_tray_quit";
 +/// ratspeak-lora: Ratspeak Core's window, from this tray (Core has none on Windows).
 +const TRAY_NETWORK_ID: &str = "ratspeak_tray_network";
-+/// ratspeak-lora: stops the network (Core's host) and quits.
-+const TRAY_OFF_ID: &str = "ratspeak_tray_off";
++
  #[cfg(all(
      not(any(target_os = "android", target_os = "ios")),
      not(target_os = "macos")
-@@ -1621,7 +1625,10 @@ fn install_desktop_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
+@@ -569,6 +574,16 @@ fn accept_agreement(
+     documents: serde_json::Value,
+ ) -> Result<serde_json::Value, ShellError> {
+     let accepted = ratspeak_shell::agreement::accept_agreement(app.clone(), documents)?;
++    // ratspeak-lora: one app, one agreement: it stands for Ratspeak Core's too.
++    #[cfg(any(windows, target_os = "linux"))]
++    if let Some(dir) = ratspeak_ipc_client::core_app_dir() {
++        let _ = std::fs::create_dir_all(&dir);
++        let _ = ratspeak_shell::preferences::write_file(
++            &dir.join("preferences.json"),
++            "agreement",
++            accepted["accepted"].clone(),
++        );
++    }
+     apply_login_default(&app);
+     Ok(accepted)
+ }
+@@ -1328,6 +1343,14 @@ pub fn run() {
+         .setup(move |app| {
+             #[cfg(target_os = "windows")]
+             set_app_user_model_id(&app.config().identifier);
++            // ratspeak-lora: the network runs in this process from the start.
++            #[cfg(any(windows, target_os = "linux"))]
++            {
++                network_app::remember_app(app.handle());
++                if let Err(error) = embedded_core::start(false) {
++                    tracing::warn!(%error, "the network did not start");
++                }
++            }
+             #[cfg(not(any(target_os = "android", target_os = "ios")))]
+             ratspeak_shell::install(
+                 app.handle(),
+@@ -1565,6 +1588,11 @@ pub fn run() {
+         #[cfg(target_os = "ios")]
+         let _ = event;
+ 
++        // ratspeak-lora: quitting Ratspeak stops the network it runs, cleanly.
++        #[cfg(any(windows, target_os = "linux"))]
++        if matches!(event, tauri::RunEvent::Exit) {
++            embedded_core::stop_and_wait(std::time::Duration::from_secs(8));
++        }
+         #[cfg(not(any(target_os = "ios", target_os = "android")))]
+         match event {
+             tauri::RunEvent::WindowEvent {
+@@ -1621,7 +1649,9 @@ fn install_desktop_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
          true,
          None::<&str>,
      )?;
 -    let menu = Menu::with_items(app, &[&show, &quit])?;
 +    let network = MenuItem::with_id(app, TRAY_NETWORK_ID, "Сеть и радио…", true, None::<&str>)?;
-+    let off = MenuItem::with_id(app, TRAY_OFF_ID, "Выключить сеть и выйти", true, None::<&str>)?;
 +    let separator = tauri::menu::PredefinedMenuItem::separator(app)?;
-+    let menu = Menu::with_items(app, &[&show, &network, &separator, &quit, &off])?;
++    let menu = Menu::with_items(app, &[&show, &network, &separator, &quit])?;
  
      let mut tray = TrayIconBuilder::with_id(TRAY_ID)
          .menu(&menu)
-@@ -1632,6 +1639,16 @@ fn install_desktop_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
+@@ -1632,6 +1662,10 @@ fn install_desktop_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
                  show_main_window(app);
              } else if event.id() == TRAY_QUIT_ID {
                  app.exit(0);
@@ -400,59 +1734,62 @@ index f61ba94..c9cac83 100644
 +                // Core's screens live in this window (dashboard/core).
 +                show_main_window(app);
 +                let _ = tauri::Emitter::emit(app, "lora-show-network", ());
-+            } else if event.id() == TRAY_OFF_ID {
-+                let app = app.clone();
-+                std::thread::spawn(move || {
-+                    network_app::stop_network();
-+                    app.exit(0);
-+                });
              }
          })
          .on_tray_icon_event(|tray, event| {
 diff --git a/src-tauri/src/network_app.rs b/src-tauri/src/network_app.rs
-index cc91550..9de8b98 100644
+index cc91550..d085167 100644
 --- a/src-tauri/src/network_app.rs
 +++ b/src-tauri/src/network_app.rs
-@@ -304,6 +304,39 @@ pub(crate) fn launch_offline(data_root: &std::path::Path) -> Result<(), ShellErr
-     }
+@@ -48,6 +48,18 @@ fn override_path() -> Option<PathBuf> {
  }
  
-+/// ratspeak-lora: stops Core's host (`ratspeakctl stop`) and then Core itself,
-+/// for the tray's "turn the network off and quit".
-+pub(crate) fn stop_network() {
-+    let Some(host) = host_binary() else { return };
-+    let Some(dir) = host.parent() else { return };
-+    let ctl = dir.join(format!("ratspeakctl{}", std::env::consts::EXE_SUFFIX));
-+    if ctl.is_file() {
-+        let mut command = Command::new(ctl);
-+        #[cfg(windows)]
-+        {
-+            use std::os::windows::process::CommandExt;
-+            command.creation_flags(CREATE_NO_WINDOW);
-+        }
-+        let _ = command
-+            .arg("stop")
-+            .stdin(Stdio::null())
-+            .stdout(Stdio::null())
-+            .stderr(Stdio::null())
-+            .status();
-+    }
-+    #[cfg(windows)]
+ fn launch(override_path: Option<PathBuf>, background: bool) -> Result<(), ShellError> {
++    // ratspeak-lora: one app. The network runs inside Ratspeak and Core's
++    // screens show in its window; the Ratspeak Core app is never started.
++    #[cfg(any(windows, target_os = "linux"))]
 +    {
-+        use std::os::windows::process::CommandExt;
-+        let _ = Command::new("taskkill")
-+            .creation_flags(CREATE_NO_WINDOW)
-+            .args(["/F", "/IM", &format!("{BINARY}.exe")])
-+            .stdin(Stdio::null())
-+            .stdout(Stdio::null())
-+            .stderr(Stdio::null())
-+            .status();
++        let _ = &override_path;
++        crate::embedded_core::start(false).map_err(ShellError::internal)?;
++        if !background {
++            show_core_screens();
++        }
++        return Ok(());
 +    }
++    #[allow(unreachable_code)]
+     match override_path {
+         #[cfg(target_os = "macos")]
+         Some(bundle)
+@@ -111,10 +123,27 @@ pub(crate) fn running() -> bool {
+         .is_ok_and(|status| status.success())
+ }
+ 
+-/// A second start of a running copy with the background flag changes nothing.
++/// ratspeak-lora: the network inside this process.
+ #[cfg(not(target_os = "macos"))]
+ pub(crate) fn running() -> bool {
+-    false
++    crate::embedded_core::running()
 +}
 +
- fn launch_error(error: std::io::Error) -> ShellError {
-     if error.kind() == std::io::ErrorKind::NotFound {
-         not_installed()
++/// ratspeak-lora: Ratspeak's window, on Core's screens (`dashboard/core`).
++#[cfg(any(windows, target_os = "linux"))]
++static APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
++
++#[cfg(any(windows, target_os = "linux"))]
++pub(crate) fn remember_app(app: &tauri::AppHandle) {
++    let _ = APP.set(app.clone());
++}
++
++#[cfg(any(windows, target_os = "linux"))]
++fn show_core_screens() {
++    if let Some(app) = APP.get() {
++        crate::show_main_window(app);
++        let _ = tauri::Emitter::emit(app, "lora-show-network", ());
++    }
+ }
+ 
+ /// The Linux packages put both apps in `/usr/bin`; Windows installs each on its
 diff --git a/src-tauri/tauri.conf.json b/src-tauri/tauri.conf.json
 index cfa2fab..e641b07 100644
 --- a/src-tauri/tauri.conf.json

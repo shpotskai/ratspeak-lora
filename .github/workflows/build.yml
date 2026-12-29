@@ -200,85 +200,6 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  windows:
-    name: Windows (Core)
-    needs: sources
-    runs-on: windows-latest
-    timeout-minutes: 200
-    steps:
-      - name: Preserve source bytes
-        shell: bash
-        run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-        with: { path: lora }
-      - uses: actions/checkout@v4
-        with: { repository: ratspeak/rsReticulum, ref: "${{ needs.sources.outputs.rsreticulum }}", path: rsReticulum }
-      - uses: actions/checkout@v4
-        with: { repository: ratspeak/rsLXMF, ref: "${{ needs.sources.outputs.rslxmf }}", path: rsLXMF }
-      - uses: actions/checkout@v4
-        with: { repository: ratspeak/rsLXST, ref: "${{ needs.sources.outputs.rslxst }}", path: rsLXST }
-      - uses: actions/checkout@v4
-        with: { repository: ratspeak/lrgp-rs, ref: "${{ needs.sources.outputs.lrgp }}", path: lrgp-rs }
-      - uses: actions/checkout@v4
-        with: { repository: ratspeak/ratspeak-core, ref: "${{ needs.sources.outputs.core }}", path: ratspeak-core }
-
-      - name: Apply patch
-        shell: bash
-        run: |
-          git -C ratspeak-core apply --whitespace=nowarn "$GITHUB_WORKSPACE/lora/patches/ratspeak-core.patch"
-          mkdir -p ratspeak-core/crates/ratspeak-runtime/assets/lyra
-          cp lora/assets/lyra/*.lyrb lora/assets/lyra/rvq.bin ratspeak-core/crates/ratspeak-runtime/assets/lyra/
-
-      - uses: actions/setup-node@v4
-        with: { node-version: "${{ env.NODE_VERSION }}" }
-      - uses: dtolnay/rust-toolchain@master
-        with: { toolchain: "${{ env.RUST_TOOLCHAIN }}" }
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: windows
-          workspaces: |
-            ratspeak-core
-            ratspeak-core/src-tauri
-
-      - name: Install Tauri CLI
-        shell: bash
-        working-directory: ratspeak-core
-        run: bash scripts/release/install-tauri-cli.sh "$TAURI_CLI"
-
-      - name: Build CSS
-        shell: bash
-        run: bash ratspeak-core/dashboard/build-css.sh
-
-      - name: Put Git's bash first for Tauri's build hooks
-        shell: bash
-        run: printf '%s\n' 'C:\Program Files\Git\bin' >> "$GITHUB_PATH"
-
-      - name: Build the installer
-        shell: bash
-        working-directory: ratspeak-core/src-tauri
-        run: |
-          unset TAURI_CONFIG TAURI_DEV_HOST
-          work="$(cygpath -u "$RUNNER_TEMP")/installer"
-          mkdir -p "$work"
-          node ../scripts/release/licence-text.mjs .. "$work/licence.txt"
-          printf '{"bundle":{"licenseFile":"%s"}}' "$(cygpath -m "$work/licence.txt")" > "$work/licence.json"
-          cargo tauri build --bundles nsis --config "$work/licence.json" -- --locked
-
-      - name: Collect the installer
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p out
-          exe=$(find ratspeak-core/src-tauri/target/release/bundle/nsis -maxdepth 1 -name '*.exe' | head -1)
-          cp "$exe" out/RatspeakCore-LoRa-windows-x64-setup.exe
-          (cd out && sha256sum -- *.exe > checksums-windows.txt)
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: out/*
-          if-no-files-found: error
-
   windows-app:
     name: Windows (Ratspeak)
     needs: sources
@@ -366,12 +287,10 @@ jobs:
 
   windows-bundle:
     name: Windows (one installer)
-    needs: [sources, windows, windows-app]
+    needs: [sources, windows-app]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: windows, path: core }
       - uses: actions/download-artifact@v4
         with: { name: windows-app, path: app }
       - name: Build the installer
@@ -380,7 +299,6 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -q && sudo apt-get install -y -q nsis
-          cp core/RatspeakCore-LoRa-windows-x64-setup.exe windows/core-setup.exe
           cp app/Ratspeak-LoRa-windows-x64-setup.exe windows/app-setup.exe
           (cd windows && makensis -V2 "-DVERSION=$TAG" bundle.nsi)
           mkdir -p out

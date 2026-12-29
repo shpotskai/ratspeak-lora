@@ -538,10 +538,18 @@ index ccd2295..3d9aaee 100644
          assert!(!delivers(ClientKind::Messenger, "activity_status_v1"));
          assert!(delivers(ClientKind::NetworkApp, "activity_status_v1"));
 diff --git a/crates/ratspeak-host/src/server.rs b/crates/ratspeak-host/src/server.rs
-index 5ee5189..ffba95a 100644
+index 5ee5189..1659809 100644
 --- a/crates/ratspeak-host/src/server.rs
 +++ b/crates/ratspeak-host/src/server.rs
-@@ -1146,8 +1146,9 @@ fn may_call(kind: ClientKind, profile: Profile, name: &str) -> bool {
+@@ -874,6 +874,7 @@ const CLIENT_ALERT_COMMANDS: &[&str] = &[
+ ];
+ 
+ /// Whether this host answers `name`, in its registry or the server itself.
++#[allow(dead_code)] // ratspeak-lora: `may_call` no longer asks
+ fn answers(name: &str) -> bool {
+     crate::registry::handler(name).is_some()
+         || matches!(name, "host_info" | "host_clients")
+@@ -1146,8 +1147,9 @@ fn may_call(kind: ClientKind, profile: Profile, name: &str) -> bool {
              true
          }
          ClientKind::NetworkApp | ClientKind::Cli => true,
@@ -553,7 +561,7 @@ index 5ee5189..ffba95a 100644
          ClientKind::Browser | ClientKind::ThirdParty => {
              !ratspeak_api::SECRET_REPLIES.contains(&name)
                  && !ratspeak_runtime::browser_access::policy::is_administration(name)
-@@ -1521,7 +1522,8 @@ async fn session(server: Arc<Server>, connection: Connection, allowed: Option<Cl
+@@ -1521,7 +1523,8 @@ async fn session(server: Arc<Server>, connection: Connection, allowed: Option<Cl
                  tokio::spawn(async move {
                      // Core being off is the reason, ahead of what the messenger may not do.
                      let refused = offline_refusal(&server.state, &name).or_else(|| {
@@ -563,7 +571,7 @@ index 5ee5189..ffba95a 100644
                              .then(|| messenger_refusal(&server.state, &name, &payload))
                              .flatten()
                      });
-@@ -1783,6 +1785,7 @@ mod tests {
+@@ -1783,6 +1786,7 @@ mod tests {
  
      // The server answers these itself, so the registry alone cannot gate them.
      #[test]
@@ -571,7 +579,7 @@ index 5ee5189..ffba95a 100644
      fn the_messenger_registers_its_alerts_but_never_reads_or_acts_on_them() {
          for name in [RegisterClientAlerts::NAME, UnregisterClientAlerts::NAME] {
              assert!(
-@@ -1827,6 +1830,8 @@ mod tests {
+@@ -1827,6 +1831,8 @@ mod tests {
      }
  
      #[test]
@@ -580,7 +588,7 @@ index 5ee5189..ffba95a 100644
      fn only_the_network_app_and_the_cli_receive_secrets() {
          for kind in [ClientKind::NetworkApp, ClientKind::Cli] {
              assert!(may_call(kind, Profile::Full, "reveal_identity_mnemonic"));
-@@ -1860,6 +1865,8 @@ mod tests {
+@@ -1860,6 +1866,8 @@ mod tests {
      }
  
      #[test]
