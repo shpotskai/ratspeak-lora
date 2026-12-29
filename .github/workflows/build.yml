@@ -350,15 +350,47 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  release:
-    name: Publish release
-    needs: [sources, android, windows, windows-app]
-    if: ${{ always() && needs.sources.result == 'success' && (needs.android.result == 'success' || needs.windows.result == 'success' || needs.windows-app.result == 'success') }}
+  windows-bundle:
+    name: Windows (one installer)
+    needs: [sources, windows, windows-app]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: dist, merge-multiple: true }
+        with: { name: windows, path: core }
+      - uses: actions/download-artifact@v4
+        with: { name: windows-app, path: app }
+      - name: Build the installer
+        env:
+          TAG: ${{ needs.sources.outputs.tag }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q && sudo apt-get install -y -q nsis
+          cp core/RatspeakCore-LoRa-windows-x64-setup.exe windows/core-setup.exe
+          cp app/Ratspeak-LoRa-windows-x64-setup.exe windows/app-setup.exe
+          (cd windows && makensis -V2 "-DVERSION=$TAG" bundle.nsi)
+          mkdir -p out
+          cp windows/RatspeakLoRa-windows-x64-setup.exe out/
+          (cd out && sha256sum -- *.exe > checksums-windows.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-bundle
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [sources, android, windows-bundle]
+    if: ${{ always() && needs.sources.result == 'success' && (needs.android.result == 'success' || needs.windows-bundle.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.android.result == 'success' }}
+        with: { name: android, path: dist }
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.windows-bundle.result == 'success' }}
+        with: { name: windows-bundle, path: dist }
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -368,8 +400,8 @@ jobs:
           {
             echo "Ratspeak LoRa — сборка $TAG на основе Ratspeak 2.0.3 / Ratspeak Core 1.0.3."
             echo
-            echo "Android: поставь **оба** APK (Core и Ratspeak). Windows: поставь **оба** установщика (Core и Ratspeak) из этого релиза."
+            echo "Android: поставь **оба** APK (Core и Ratspeak). Windows: один файл \`RatspeakLoRa-windows-x64-setup.exe\` ставит Ratspeak Core и Ratspeak."
             echo
-            echo "Android: ${{ needs.android.result }}, Windows Core: ${{ needs.windows.result }}, Windows Ratspeak: ${{ needs.windows-app.result }}"
+            echo "Android: ${{ needs.android.result }}, Windows: ${{ needs.windows-bundle.result }}"
           } > notes.md
           gh release create "$TAG" dist/* --title "Ratspeak LoRa $TAG" --notes-file notes.md --target "$GITHUB_SHA"
